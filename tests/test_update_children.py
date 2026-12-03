@@ -27,7 +27,7 @@ _LOGGED = (
     '@echo "$(notdir $(CURDIR)) $@ src=$(DEVENV_SRC) venv=$(VIRTUAL_ENV)'
     ' flags=$(UPDATE_DEVENV_FLAGS)" >> "$(LOG)"'
 )
-_UPDATE_DEVENV = f"update-devenv:\n\t{_LOGGED}\n\t@echo 0.4.6 > .devenv-version\n"
+_UPDATE_DEVENV = f"update-devenv:\n\t{_LOGGED}\n\t@echo 0.5.0 > .devenv-version\n"
 
 pytestmark = pytest.mark.skipif(
     not (shutil.which("git") and shutil.which("make")), reason="needs git and make"

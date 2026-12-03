@@ -57,16 +57,16 @@ the output.
 ```bash
 make install            # uv sync all groups, bun install
 make fix                # mbake, eslint/prettier, sort ignore files, shell fixes, ruff
-make lint               # the same checks without fixing, plus basedpyright, vulture,
+make lint               # the same checks without fixing, plus ty, vulture,
                         # complexity and codespell
-make ty                 # ty type check
+make pyright            # basedpyright, a second opinion that lint does not run
 make test               # pytest; T=tests/test_foo.py for one file
 uv run pytest -q tests/test_pipeline.py   # without coverage noise
 make update-devenv UPDATE_DEVENV_FLAGS=--no-update-deps   # dogfood the root
 ```
 
-Run `make fix lint ty test` before committing. After editing `copy/` or
-`merge/`, run the dogfood update and commit the root outputs it changes.
+Run `make fix lint test` before committing. After editing `copy/` or `merge/`,
+run the dogfood update and commit the root outputs it changes.
 
 ## Architecture
 
@@ -124,9 +124,10 @@ through `Path.copy(..., preserve_metadata=True)` and anchored matches use
 only the libraries its mergers need; ruff's `require-lazy` (TID254) holds mbake,
 packaging, ruamel, semver and tomlkit to it, and module-level code must not
 touch a lazy name. `copy/*/bin/*.py` run in children on 3.11 and keep
-`TYPE_CHECKING`. PEP 798 unpacking and `frozendict` wait on basedpyright;
-`tasks/python315.md` tracks them. `tests/test_script_metadata.py` requires every
-third-party import (including through sibling modules) to be declared.
+`TYPE_CHECKING`. PEP 798 unpacking and `frozendict` pass ty and ruff but fail
+`make pyright`; `tasks/python315.md` tracks them.
+`tests/test_script_metadata.py` requires every third-party import (including
+through sibling modules) to be declared.
 
 - `update_devenv.py` — `make update-devenv`: deletes retired files, merges
   dotfiles, copies feature files, deletes the files of features the project does
