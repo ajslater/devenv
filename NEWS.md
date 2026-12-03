@@ -1,5 +1,14 @@
 # devenv News
 
+## v0.5.0
+
+### 💥 Breaking Changes
+
+> [!WARNING]
+>
+> - `make lint`, and so CI, type checks Python with ty instead of basedpyright.
+>   `make typecheck` runs ty too. basedpyright moves to `make pyright`.
+
 ## v0.4.6
 
 ### 🐛 Fixed
