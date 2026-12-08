@@ -1,5 +1,13 @@
 # devenv News
 
+## v0.5.1
+
+### 🐛 Fixed
+
+- `make lint` no longer crashes on Markdown files with
+  `@stylistic/eslint-plugin` 6.1.0. Its rules now lint only JavaScript and the
+  scripts in HTML files.
+
 ## v0.5.0
 
 ### 💥 Breaking Changes
