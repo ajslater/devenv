@@ -1,5 +1,13 @@
 # devenv News
 
+## v0.5.2
+
+### 🐛 Fixed
+
+- `bin/release-tag.sh` passes `make lint` under shfmt's development builds,
+  which `mvdan/shfmt:latest` now ships. They indent an array's continuation line
+  differently from 3.15.0, so the script no longer wraps one.
+
 ## v0.5.1
 
 ### 🐛 Fixed
