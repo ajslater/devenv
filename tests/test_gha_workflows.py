@@ -319,10 +319,13 @@ def test_gate_checks_develop_prs_only_from_release_branches() -> None:
 # ---------------------------------------------------------------------------
 
 
+_WEBHOOK = "${{ secrets.discord-webhook }}"
+
+
 def test_release_workflow() -> None:
-    """One job: full-history checkout, then tag, publish and merge-back."""
-    assert trigger(_RELEASE) == "workflow_call"
-    (job,) = _RELEASE["jobs"].values()
+    """The release job: full-history checkout, then tag, publish and merge-back."""
+    assert set(_RELEASE["jobs"]) == {"release", "announce"}
+    job = _RELEASE["jobs"]["release"]
     assert job["permissions"] == {"contents": "write"}
     checkout, *steps = job["steps"]
     assert checkout["uses"].startswith("actions/checkout@")
@@ -332,3 +335,66 @@ def test_release_workflow() -> None:
         "bin/release-tag.sh publish",
         "bin/release-tag.sh merge-back",
     ]
+    (publish,) = [step for step in steps if step["run"].endswith(" publish")]
+    assert job["outputs"] == {
+        name: f"${{{{ steps.{publish['id']}.outputs.{name} }}}}"
+        for name in ("created", "final")
+    }
+
+
+def test_release_takes_an_optional_webhook() -> None:
+    """The webhook is the one secret, and a caller without it still releases."""
+    call = trigger(_RELEASE)["workflow_call"]
+    assert set(call) == {"secrets"}
+    assert set(call["secrets"]) == {"discord-webhook"}
+    assert call["secrets"]["discord-webhook"]["required"] is False
+
+
+def test_announce_runs_once_per_created_final_release() -> None:
+    """
+    Only after the run that created the release, which a re-run never is.
+
+    !cancelled() lets a failed merge-back still announce a published release.
+    """
+    announce = _RELEASE["jobs"]["announce"]
+    assert announce["needs"] == "release"
+    condition = announce["if"]
+    assert "!cancelled()" in condition
+    assert "needs.release.outputs.created == 'true'" in condition
+    assert "needs.release.outputs.final == 'true'" in condition
+    assert announce["permissions"] == {"contents": "read"}
+
+
+def test_announce_steps_switch_on_the_webhook() -> None:
+    """
+    The job env only says whether there is a webhook, and every step tests it.
+
+    A step if cannot read the secrets context.
+    """
+    announce = _RELEASE["jobs"]["announce"]
+    assert announce["env"] == {
+        "DISCORD_ENABLED": "${{ secrets.discord-webhook != '' }}"
+    }
+    assert {step["if"] for step in announce["steps"]} == {
+        "env.DISCORD_ENABLED == 'true'"
+    }
+
+
+def test_only_the_post_step_sees_the_webhook() -> None:
+    """The job that can write to the repository never holds the webhook."""
+    holders = [
+        (job_id, step["name"])
+        for job_id, job in _RELEASE["jobs"].items()
+        for step in job["steps"]
+        if _WEBHOOK in json.dumps(step)
+    ]
+    assert holders == [("announce", "Post the NEWS section")]
+    assert _WEBHOOK not in json.dumps(_RELEASE["jobs"]["release"])
+    (post,) = [step for step in _RELEASE["jobs"]["announce"]["steps"] if "run" in step]
+    assert post["run"] == "bin/release-tag.sh announce"
+    assert post["env"] == {
+        "GH_TOKEN": "${{ github.token }}",
+        "GH_REPO": "${{ github.repository }}",
+        "RELEASE_SHA": "${{ github.sha }}",
+        "DISCORD_WEBHOOK_URL": _WEBHOOK,
+    }

@@ -1,5 +1,14 @@
 # devenv News
 
+## v0.6.0
+
+### ✨ Added
+
+- Final releases post their NEWS.md section to Discord, as a card linked to the
+  GitHub Release, once the repository has a `DISCORD_RELEASES_WEBHOOK` Actions
+  secret. A project that owns its `ci.yml` passes the secret to
+  `devenv-release.yml` as `discord-webhook`.
+
 ## v0.5.2
 
 ### 🐛 Fixed
