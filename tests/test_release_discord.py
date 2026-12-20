@@ -1,5 +1,5 @@
 """
-copy/python/bin/release_discord.py: the Discord message announcing a release.
+copy/ci/bin/release_discord.py: the Discord message announcing a release.
 
 bin/release-tag.sh announce posts what this prints; its tests cover the post.
 """
@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 _ROOT = Path(__file__).resolve().parent.parent
-_SCRIPT = _ROOT / "copy" / "python" / "bin" / "release_discord.py"
+_SCRIPT = _ROOT / "copy" / "ci" / "bin" / "release_discord.py"
 _SPEC = importlib.util.spec_from_file_location("release_discord", _SCRIPT)
 assert _SPEC
 assert _SPEC.loader

@@ -44,3 +44,10 @@ bin/type-python.sh
 mkdocs.yml
 docs/requirements.txt
 docs/style.css
+
+# since 0.6.1
+# The ci feature ships these. A project without ci loses its copy, whatever
+# version it holds; update-devenv copies them straight back into a ci project.
+bin/release-tag.sh
+bin/release_info.py
+bin/release_discord.py

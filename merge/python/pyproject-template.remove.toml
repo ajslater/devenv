@@ -147,6 +147,11 @@ extend-exclude = [
   "**/__pycache__",
 ]
 
+[tool.ruff.lint.per-file-ignores]
+# The ci feature ships bin/release_info.py and this ignore since 0.6.1: a
+# project with ci keeps it, one without drops it.
+"bin/release_info.py" = ["T201"]
+
 [tool.ty.src]
 exclude = [
   # Covered by ty's default excludes, which apply on top of this list.

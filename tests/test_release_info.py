@@ -1,5 +1,5 @@
 """
-copy/python/bin/release_info.py: version, title and notes for a release.
+copy/ci/bin/release_info.py: version, title and notes for a release.
 
 The release job builds the GitHub Release from these. Golden tests against a
 project's real NEWS.md belong in that project.
@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 _ROOT = Path(__file__).resolve().parent.parent
-_SCRIPT = _ROOT / "copy" / "python" / "bin" / "release_info.py"
+_SCRIPT = _ROOT / "copy" / "ci" / "bin" / "release_info.py"
 _SPEC = importlib.util.spec_from_file_location("release_info", _SCRIPT)
 assert _SPEC
 assert _SPEC.loader

@@ -1,5 +1,14 @@
 # devenv News
 
+## v0.6.1
+
+### 🐛 Fixed
+
+- The release scripts `bin/release-tag.sh`, `bin/release_info.py` and
+  `bin/release_discord.py` ship with the `ci` feature, not `python`. The update
+  removes them, and the ruff ignore for `bin/release_info.py`, from projects
+  without `ci`.
+
 ## v0.6.0
 
 ### ✨ Added

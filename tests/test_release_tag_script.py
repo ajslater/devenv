@@ -1,5 +1,5 @@
 """
-copy/python/bin/release-tag.sh against a throwaway origin.
+copy/ci/bin/release-tag.sh against a throwaway origin.
 
 tests/release_repo.py builds the origin and the fake gh and curl; the release
 fixture in conftest.py hands each test a fresh one. Announcing is in

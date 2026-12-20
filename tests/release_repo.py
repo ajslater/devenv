@@ -1,5 +1,5 @@
 """
-A throwaway origin for the tests of copy/python/bin/release-tag.sh.
+A throwaway origin for the tests of copy/ci/bin/release-tag.sh.
 
 A bare origin whose main holds a squash-style release commit with the same
 tree as a commit on develop, the way a develop -> main PR lands. A fake ``gh``
@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = ROOT / "copy" / "python" / "bin" / "release-tag.sh"
+SCRIPT = ROOT / "copy" / "ci" / "bin" / "release-tag.sh"
 # RELEASE_TAG_TEST_BASH=/bin/bash runs the suite under macOS's bash 3.2.
 BASH = os.environ.get("RELEASE_TAG_TEST_BASH") or shutil.which("bash") or ""
 GIT = shutil.which("git") or ""

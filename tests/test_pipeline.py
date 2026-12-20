@@ -271,3 +271,69 @@ def test_dropping_node_deletes_the_files_it_shipped(
         assert not (child / gone).exists()
     assert node_mk.is_file() == edited
     assert (child / "bin" / "fix.sh").is_file()
+
+
+# python shipped these into every python project until 0.6.1, when they moved
+# to ci; 0.6.0 added release_discord.py.
+_RELEASE_SCRIPTS = ("release-tag.sh", "release_info.py", "release_discord.py")
+_RELEASE_STAMPS = ("0.5.2", "0.6.0")
+_RELEASE_PYPROJECT = """\
+[tool.ruff.lint.per-file-ignores]
+"bin/release_info.py" = ["T201"]
+"""
+
+
+def _ci_bin() -> Path:
+    return Path(__file__).resolve().parent.parent / "copy" / "ci" / "bin"
+
+
+def _seed_release_scripts(project: Path, stamp: str) -> None:
+    """Leave project as python's update to stamp left it: 0.6.0's copies are ci's."""
+    (project / "bin").mkdir()
+    for name in _RELEASE_SCRIPTS:
+        if stamp == "0.6.0":
+            (_ci_bin() / name).copy(project / "bin" / name, preserve_metadata=True)
+        elif name != "release_discord.py":
+            (project / "bin" / name).write_text(f"# devenv {stamp}'s {name}\n")
+    (project / ".devenv-version").write_text(f"{stamp}\n")
+    (project / "pyproject.toml").write_text(_RELEASE_PYPROJECT)
+
+
+def _per_file_ignores(project: Path) -> dict[str, list[str]]:
+    pyproject = tomllib.loads((project / "pyproject.toml").read_text())
+    return pyproject["tool"]["ruff"]["lint"]["per-file-ignores"]
+
+
+@pytest.mark.parametrize("stamp", _RELEASE_STAMPS)
+def test_a_project_without_ci_loses_the_release_scripts(
+    child: Path, monkeypatch: pytest.MonkeyPatch, stamp: str
+) -> None:
+    """Whatever bytes its copies hold, a python project drops them and their ignore."""
+    _seed_release_scripts(child, stamp)
+
+    _run_update(child, FEATURE_SETS["python-only"], monkeypatch)
+    first = _snapshot(child)
+    _run_update(child, FEATURE_SETS["python-only"], monkeypatch)
+
+    assert not [name for name in _RELEASE_SCRIPTS if (child / "bin" / name).exists()]
+    assert "bin/release_info.py" not in _per_file_ignores(child)
+    assert _snapshot(child) == first
+
+
+@pytest.mark.parametrize("stamp", _RELEASE_STAMPS)
+def test_a_ci_project_keeps_the_release_scripts(
+    child: Path, monkeypatch: pytest.MonkeyPatch, stamp: str
+) -> None:
+    """A ci project ends with ci's copies, executable, and keeps their ignore."""
+    _seed_release_scripts(child, stamp)
+
+    _run_update(child, ("ci", "python"), monkeypatch)
+    first = _snapshot(child)
+    _run_update(child, ("ci", "python"), monkeypatch)
+
+    for name in _RELEASE_SCRIPTS:
+        script = child / "bin" / name
+        assert script.read_bytes() == (_ci_bin() / name).read_bytes(), name
+        assert os.access(script, os.X_OK), name
+    assert _per_file_ignores(child)["bin/release_info.py"] == ["T201"]
+    assert _snapshot(child) == first
