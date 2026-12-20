@@ -1,5 +1,23 @@
 # devenv News
 
+## v0.7.0
+
+### 💥 Breaking Changes
+
+> [!WARNING]
+>
+> - `devenv-check.yml` drops its `matrix`, `ci-target`, `container` and `runner`
+>   inputs. Set them in `[tool.devenv.ci]` in `pyproject.toml` instead, and drop
+>   any `with:` that passed them.
+
+### ✨ Added
+
+- Per-project CI settings live in `[tool.devenv.ci]` in `pyproject.toml`, and
+  `make lint` checks them.
+- The standard `ci.yml` releases a project's Docker image to ghcr.io before PyPI
+  when `[tool.devenv.ci]` has `docker-release = true`, and mirrors final
+  releases to Docker Hub when the `DOCKER_PASS` secret is set.
+
 ## v0.6.1
 
 ### 🐛 Fixed

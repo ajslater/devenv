@@ -10,12 +10,8 @@ ROOT = _TESTS.parent
 CI = ROOT / "copy" / "ci"
 WORKFLOWS = CI / ".github" / "workflows"
 ACTIONS = CI / ".github" / "actions"
+# The one caller: every ci project runs this ci.yml.
 STD_CALLER = ROOT / "copy" / "gha_std" / ".github" / "workflows" / "ci.yml"
-CALLERS = {
-    "std": STD_CALLER,
-    "codex": _TESTS / "fixtures" / "gha" / "codex-ci.yml",
-    "native": _TESTS / "fixtures" / "gha" / "native-ci.yml",
-}
 
 
 def load(path: Path) -> dict[Any, Any]:

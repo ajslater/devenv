@@ -1,29 +1,44 @@
 """
-The rules every caller of devenv-check follows.
+The standard copy/gha_std ci.yml, the one caller of the devenv blocks.
 
-The standard copy/gha_std ci.yml and codex- and native-shaped fixtures with
-their own jobs between ci and release, the one secret the release takes, and
-what PyPI trusted publishing needs from them.
+Every ci project runs it, so it holds every job: the check, both Docker jobs,
+PyPI and the release. These are its rules: when each job may run, the
+secrets it passes by name, and what PyPI trusted publishing needs.
 """
 
 from typing import Any
 
-import pytest
-
-from tests.gha import ACTIONS, CALLERS, STD_CALLER, WORKFLOWS, load, trigger
+from tests.gha import ACTIONS, STD_CALLER, WORKFLOWS, load, trigger
 
 _CALL_CHECK = "./.github/workflows/devenv-check.yml"
 _CALL_RELEASE = "./.github/workflows/devenv-release.yml"
+_CALL_DOCKER = "./.github/workflows/devenv-docker.yml"
+_CALL_DOCKER_HUB = "./.github/workflows/devenv-docker-hub.yml"
 _PYPI = "./.github/actions/devenv-pypi"
+# A skipped Docker job counts as done only when the project switched it off.
+_DOCKER_DONE = (
+    "(needs.docker.result == 'success'"
+    " || (needs.docker.result == 'skipped' && needs.ci.outputs.docker != 'true'))"
+)
+_DOCKER_HUB_DONE = (
+    "(needs.docker-hub.result == 'success'"
+    " || (needs.docker-hub.result == 'skipped'"
+    " && (needs.ci.outputs.docker != 'true' || needs.ci.outputs.final != 'true')))"
+)
 
 
 # ---------------------------------------------------------------------------
-# Callers: copy/gha_std's ci.yml and a codex-shaped fixture
+# The jobs and when they run
 # ---------------------------------------------------------------------------
 
 
-def _caller_jobs(name: str) -> dict[str, dict[str, Any]]:
-    return load(CALLERS[name])["jobs"]
+def _caller_jobs() -> dict[str, dict[str, Any]]:
+    return load(STD_CALLER)["jobs"]
+
+
+def _if(job_id: str) -> str:
+    """Return a job's condition with the folded >- line breaks as spaces."""
+    return " ".join(_caller_jobs()[job_id]["if"].split())
 
 
 def _needs(job: dict[str, Any]) -> list[str]:
@@ -68,10 +83,28 @@ def test_std_caller_is_managed() -> None:
     )
 
 
-@pytest.mark.parametrize("name", CALLERS)
-def test_caller_runs_the_check_once_as_ci(name: str) -> None:
+def test_caller_jobs() -> None:
+    """The check, the two Docker jobs, PyPI and the release, each by its block."""
+    jobs = _caller_jobs()
+    assert {job_id: job.get("uses") for job_id, job in jobs.items()} == {
+        "ci": _CALL_CHECK,
+        "docker": _CALL_DOCKER,
+        "docker-hub": _CALL_DOCKER_HUB,
+        "pypi": None,
+        "release": _CALL_RELEASE,
+    }
+    assert [jobs[job_id]["name"] for job_id in jobs] == [
+        "CI",
+        "Docker",
+        "Docker Hub",
+        "Publish to PyPI",
+        "Release",
+    ]
+
+
+def test_caller_runs_the_check_once_as_ci() -> None:
     """One ci job calls devenv-check with the permissions its jobs need."""
-    jobs = _caller_jobs(name)
+    jobs = _caller_jobs()
     checks = [job_id for job_id, job in jobs.items() if job.get("uses") == _CALL_CHECK]
     assert checks == ["ci"]
     assert jobs["ci"]["name"] == "CI"
@@ -83,25 +116,23 @@ def test_caller_runs_the_check_once_as_ci(name: str) -> None:
     }
 
 
-@pytest.mark.parametrize("name", CALLERS)
-def test_caller_downstream_jobs_need_explicit_success(name: str) -> None:
+def test_caller_downstream_jobs_need_explicit_success() -> None:
     """
     Every later job checks !cancelled() and an explicit result.
 
     The implicit success() skips a job after any skipped ancestor, and
     !failure() ignores cancelled ones.
     """
-    for job_id, job in _downstream(_caller_jobs(name)).items():
-        condition = job["if"]
+    for job_id, job in _downstream(_caller_jobs()).items():
+        condition = _if(job_id)
         assert "!cancelled()" in condition, job_id
         for need in [need for need in _needs(job) if need != "ci"] or ["ci"]:
             assert f"needs.{need}.result ==" in condition, (job_id, need)
 
 
-@pytest.mark.parametrize("name", CALLERS)
-def test_caller_triggers_come_from_ci(name: str) -> None:
+def test_caller_triggers_come_from_ci() -> None:
     """Later jobs read the gate's outputs and never test the event themselves."""
-    for job_id, job in _downstream(_caller_jobs(name)).items():
+    for job_id, job in _downstream(_caller_jobs()).items():
         assert "ci" in _needs(job), job_id
         for event_test in ("github.event_name", "github.ref", "base_ref", "head_ref"):
             assert event_test not in job["if"], (job_id, event_test)
@@ -109,10 +140,9 @@ def test_caller_triggers_come_from_ci(name: str) -> None:
             assert "needs.ci.outputs.deploy == 'true'" in job["if"], job_id
 
 
-@pytest.mark.parametrize("name", CALLERS)
-def test_caller_release_runs_last(name: str) -> None:
+def test_caller_release_runs_last() -> None:
     """The release waits for every deploy job and only runs on outputs.release."""
-    jobs = _caller_jobs(name)
+    jobs = _caller_jobs()
     releases = [
         job_id for job_id, job in jobs.items() if job.get("uses") == _CALL_RELEASE
     ]
@@ -125,21 +155,77 @@ def test_caller_release_runs_last(name: str) -> None:
     assert deploy_jobs <= _ancestors(jobs, release_id)
 
 
-@pytest.mark.parametrize("name", CALLERS)
-def test_caller_release_passes_only_the_webhook(name: str) -> None:
+def test_caller_release_passes_only_the_webhook() -> None:
     """
     The release gets the Discord webhook by name, never secrets: inherit.
 
     One Actions secret, DISCORD_RELEASES_WEBHOOK, serves every project.
     """
     (release,) = [
-        job for job in _caller_jobs(name).values() if job.get("uses") == _CALL_RELEASE
+        job for job in _caller_jobs().values() if job.get("uses") == _CALL_RELEASE
     ]
     declared = trigger(load(WORKFLOWS / "devenv-release.yml"))["workflow_call"]
     assert set(release["secrets"]) == set(declared["secrets"])
     assert release["secrets"] == {
         "discord-webhook": "${{ secrets.DISCORD_RELEASES_WEBHOOK }}"
     }
+
+
+def test_docker_runs_only_when_switched_on() -> None:
+    """The ghcr.io release runs on a deploy run whose project set docker-release."""
+    condition = _if("docker")
+    assert "needs.ci.result == 'success'" in condition
+    assert "needs.ci.outputs.deploy == 'true'" in condition
+    assert "needs.ci.outputs.docker == 'true'" in condition
+    docker = _caller_jobs()["docker"]
+    assert docker["needs"] == "ci"
+    assert docker["with"] == {
+        "version": "${{ needs.ci.outputs.version }}",
+        "final": "${{ needs.ci.outputs.final == 'true' }}",
+    }
+    assert docker["permissions"] == {"contents": "read", "packages": "write"}
+    assert "secrets" not in docker
+
+
+def test_docker_hub_follows_docker_for_a_final_version() -> None:
+    """The mirror needs the ghcr.io image it is FROM, and mirrors finals only."""
+    hub = _caller_jobs()["docker-hub"]
+    assert hub["needs"] == ["ci", "docker"]
+    condition = _if("docker-hub")
+    assert "needs.docker.result == 'success'" in condition
+    assert "needs.ci.outputs.final == 'true'" in condition
+    assert hub["with"] == {"version": "${{ needs.ci.outputs.version }}"}
+    assert hub["permissions"] == {"contents": "read", "packages": "read"}
+
+
+def test_docker_hub_secrets_go_by_name() -> None:
+    """The Docker Hub login, by name and never secrets: inherit, as declared."""
+    hub = _caller_jobs()["docker-hub"]
+    declared = trigger(load(WORKFLOWS / "devenv-docker-hub.yml"))["workflow_call"]
+    assert set(hub["secrets"]) == set(declared["secrets"])
+    assert hub["secrets"] == {
+        "dockerhub-username": "${{ secrets.DOCKER_USER }}",
+        "dockerhub-password": "${{ secrets.DOCKER_PASS }}",
+    }
+
+
+def test_pypi_waits_for_docker_and_not_for_docker_hub() -> None:
+    """Images before PyPI; the mirror runs beside it and holds back only the release."""
+    pypi = _caller_jobs()["pypi"]
+    assert pypi["needs"] == ["ci", "docker"]
+    condition = _if("pypi")
+    assert _DOCKER_DONE in condition
+    assert "docker-hub" not in condition
+
+
+def test_release_waits_for_both_docker_jobs() -> None:
+    """A skipped Docker job counts only when switched off, never when it failed."""
+    release = _caller_jobs()["release"]
+    assert release["needs"] == ["ci", "docker", "docker-hub", "pypi"]
+    condition = _if("release")
+    assert "needs.pypi.result == 'success'" in condition
+    assert _DOCKER_DONE in condition
+    assert _DOCKER_HUB_DONE in condition
 
 
 # ---------------------------------------------------------------------------
@@ -186,10 +272,9 @@ def test_pypi_publishes_with_a_token_or_trusted_publishing() -> None:
         assert step["run"].endswith(" --check-url https://pypi.org/simple/ dist/*")
 
 
-@pytest.mark.parametrize("name", CALLERS)
-def test_caller_pypi_job_can_get_an_identity_token(name: str) -> None:
+def test_caller_pypi_job_can_get_an_identity_token() -> None:
     """Trusted publishing fails at the token exchange without id-token: write."""
-    jobs = _caller_jobs(name)
+    jobs = _caller_jobs()
     publishers = _pypi_jobs(jobs)
     assert publishers
     for job_id in publishers:

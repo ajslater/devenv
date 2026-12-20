@@ -2,8 +2,8 @@
 Hardening in every .github devenv ships or runs, and actionlint over them.
 
 Actions are pinned by commit SHA and every job has a timeout. actionlint runs
-over a child repo assembled from copy/ with each caller and over devenv's own
-CI.
+over a child repo assembled from copy/ with the standard caller and over
+devenv's own CI.
 """
 
 import re
@@ -15,10 +15,10 @@ lazy from pathlib import Path
 
 import pytest
 
-from tests.gha import CALLERS, CI, ROOT, STD_CALLER, load
+from tests.gha import CI, ROOT, STD_CALLER, load
 
 _DEVENV_CI = ROOT / ".github" / "workflows" / "ci.yml"
-# Every .github devenv ships or runs; the fixtures model other repos.
+# Every .github devenv ships or runs.
 _GITHUB_DIRS = (CI / ".github", STD_CALLER.parent.parent, _DEVENV_CI.parent.parent)
 _ACTIONLINT = shutil.which("actionlint") or ""
 _GIT = shutil.which("git") or ""
@@ -124,10 +124,9 @@ def _actionlint(repo: Path, *files: Path) -> subprocess.CompletedProcess[str]:
 
 
 @pytest.mark.skipif(not (_ACTIONLINT and _GIT), reason="needs actionlint and git")
-@pytest.mark.parametrize("name", CALLERS)
-def test_actionlint_child_repo(tmp_path: Path, name: str) -> None:
-    """Every workflow lints, including each caller's use of the devenv blocks."""
-    repo = _child_repo(tmp_path, CALLERS[name].read_text())
+def test_actionlint_child_repo(tmp_path: Path) -> None:
+    """Every workflow lints, including the caller's use of the devenv blocks."""
+    repo = _child_repo(tmp_path, STD_CALLER.read_text())
 
     result = _actionlint(repo)
 
@@ -144,6 +143,8 @@ def test_actionlint_checks_the_call_contract(tmp_path: Path) -> None:
         "uses: ./.github/workflows/devenv-check.yml\n    with:\n      bogus: x",
     )
     caller = caller.replace("discord-webhook:", "discord-hook:")
+    caller = caller.replace("dockerhub-password:", "dockerhub-pass:")
+    caller = caller.replace("outputs.docker ==", "outputs.dockr ==")
     repo = _child_repo(tmp_path, caller)
 
     result = _actionlint(repo)
@@ -151,7 +152,9 @@ def test_actionlint_checks_the_call_contract(tmp_path: Path) -> None:
     assert result.returncode == 1
     assert 'input "bogus" is not defined' in result.stdout
     assert 'property "deploy_it" is not defined' in result.stdout
+    assert 'property "dockr" is not defined' in result.stdout
     assert 'secret "discord-hook" is not defined' in result.stdout
+    assert 'secret "dockerhub-pass" is not defined' in result.stdout
 
 
 @pytest.mark.skipif(not _ACTIONLINT, reason="needs actionlint")
