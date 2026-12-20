@@ -89,7 +89,7 @@ refuse an unknown feature or an unmet requirement.
 | `frontend`  | `cfg/frontend.mk`  | `frontend/` install/lint/test/build                                 |          |
 | `django`    | `cfg/django.mk`    | djlint, collectstatic before the build                              | `python` |
 | `docker`    | `cfg/docker.mk`    | Dockerfile lint/fix                                                 |          |
-| `ci`        | `cfg/ci.mk`        | Reusable GitHub Actions workflows and actions                       | `python` |
+| `ci`        | `cfg/ci.mk`        | Reusable GitHub Actions workflows, actions and release scripts      | `python` |
 | `gha_std`   | `cfg/gha_std.mk`   | The standard `ci.yml` composing them                                | `ci`     |
 
 A child's `cfg/<project>.mk` that devenv does not ship (codex's `cfg/codex.mk`)

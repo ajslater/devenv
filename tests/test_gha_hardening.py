@@ -104,10 +104,9 @@ def test_every_job_has_a_timeout() -> None:
 
 
 def _child_repo(tmp_path: Path, caller: str, *, git: bool = True) -> Path:
-    """Lay out copy/ci and copy/python/bin the way update-devenv would."""
+    """Lay out copy/ci, release scripts and all, the way update-devenv would."""
     repo = tmp_path / "child"
     CI.copy(repo, preserve_metadata=True)
-    shutil.copytree(ROOT / "copy" / "python" / "bin", repo / "bin", dirs_exist_ok=True)
     (repo / ".github" / "workflows" / "ci.yml").write_text(caller)
     if git:
         subprocess.run([_GIT, "init", "-q"], cwd=repo, check=True)  # noqa: S603

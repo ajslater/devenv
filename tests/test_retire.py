@@ -861,16 +861,47 @@ def test_old_gate_script_is_retired() -> None:
     assert (_ROOT / "copy" / "ci" / "bin" / "ci-reuse-dist.sh").is_file()
 
 
-def test_no_copied_file_is_also_removed() -> None:
-    """update_devenv deletes before it copies, so a file in both never goes."""
-    shipped = {
-        str(path.relative_to(feature))
-        for feature in (_ROOT / "copy").iterdir()
-        if feature.is_dir()
-        for path in feature.rglob("*")
-        if path.is_file()
+# python shipped these until 0.6.1, when they moved to ci. Retiring them is
+# the only way to take them from a project without ci whose copy is older than
+# devenv's, which delete_disabled_files leaves; update_devenv deletes before
+# it copies, so a ci project gets them straight back.
+_CI_RELEASE_SCRIPTS = frozenset(
+    {
+        "bin/release-tag.sh",
+        "bin/release_info.py",
+        "bin/release_discord.py",
     }
-    assert not shipped & _removed_files()
+)
+
+
+def _copied() -> dict[str, set[str]]:
+    """Map each path that copy/ ships into a project to the features shipping it."""
+    copied: dict[str, set[str]] = {}
+    for path in (_ROOT / "copy").glob("*/**/*"):
+        if path.is_file():
+            feature = _ROOT / "copy" / path.relative_to(_ROOT / "copy").parts[0]
+            copied.setdefault(str(path.relative_to(feature)), set()).add(feature.name)
+    return copied
+
+
+def test_no_copied_file_is_also_removed() -> None:
+    """
+    update_devenv deletes before it copies, so a file in both never goes.
+
+    Only the ci release scripts may be both, retired from every project
+    stamped before 0.6.1 and shipped by ci alone.
+    """
+    copied = _copied()
+    remove_files = _ROOT / "remove_files.txt"
+
+    assert copied.keys() & _removed_files() == _CI_RELEASE_SCRIPTS
+    assert {script: copied[script] for script in _CI_RELEASE_SCRIPTS} == {
+        script: {"ci"} for script in _CI_RELEASE_SCRIPTS
+    }
+    assert set(read_lines(remove_files, parse_version("0.6.0"))) >= _CI_RELEASE_SCRIPTS
+    assert not _CI_RELEASE_SCRIPTS & set(
+        read_lines(remove_files, parse_version("0.6.1"))
+    )
 
 
 # ---------------------------------------------------------------------------

@@ -82,7 +82,7 @@ it: `add_features.py` and `update-devenv` stop with a one-line message.
 | `frontend`  | install, lint, test and build in `frontend/`                                                  |          |
 | `django`    | djlint, `bin/pm`, collectstatic before the python build                                       | `python` |
 | `docker`    | hadolint and dockerfmt over every Dockerfile                                                  |          |
-| `ci`        | the GitHub Actions building blocks below                                                      | `python` |
+| `ci`        | the GitHub Actions building blocks and release scripts below                                  | `python` |
 | `gha_std`   | the standard `ci.yml` that uses them                                                          | `ci`     |
 
 The order of the includes matters, and `add_features.py` keeps it: `OVERRIDE_*`
@@ -452,6 +452,9 @@ whose version matches the dev machines.
   retries a failed post alone. Only that job's post step sees the webhook.
   `bin/release-tag.sh --dry-run announce` prints the latest release's card
   without posting it.
+- `bin/release-tag.sh`, the release steps both workflows run, and the
+  `bin/release_info.py` and `bin/release_discord.py` it calls.
+  `bin/release-tag.sh --help` lists the steps.
 - `.github/actions/devenv-ci-container`: pulls the CI image by digest and starts
   the CI container.
 - `.github/actions/devenv-lint-tools`: installs the latest lint tools with
