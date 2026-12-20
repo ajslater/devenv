@@ -58,7 +58,9 @@ _NEWS = """\
 
 def _pyproject(version: str) -> str:
     return (
-        f'[tool.ruff]\ntarget-version = "py312"\n\n[project]\nversion = "{version}"\n'
+        '[tool.ruff]\ntarget-version = "py312"\n\n'
+        f'[project]\nname = "demo"\nversion = "{version}"\n\n'
+        '[[project.authors]]\nname = "A. Author"\n'
     )
 
 
@@ -144,6 +146,20 @@ def test_target_version_is_not_the_version() -> None:
     assert release_info.read_version(_pyproject("1.2.3")) == "1.2.3"
     with pytest.raises(ReleaseInfoError):
         release_info.read_version('target-version = "py312"\n')
+
+
+def test_name_is_the_first_name_line() -> None:
+    """The project's name, not an author's, and only a line that is exactly it."""
+    assert release_info.build_info(_pyproject("1.2.3"), _NEWS).name == "demo"
+    assert release_info.read_name('  name = "indented"\nname = "x"\n') == "x"
+
+
+def test_name_is_optional() -> None:
+    """Without a name line the name is empty; only announce uses it."""
+    pyproject = '[project]\ndynamic = ["name"]\nversion = "1.2.3"\n'
+    info = release_info.build_info(pyproject, _NEWS)
+    assert info.name == ""
+    assert info.fields()["name"] == ""
 
 
 @pytest.mark.parametrize(
@@ -244,7 +260,8 @@ def test_cli_info_writes_outputs(tmp_path: Path, capsys: pytest.CaptureFixture) 
 
     assert release_info.main(argv) == 0
 
-    facts = "version=1.2.3\ntag=v1.2.3\nfinal=true\ntitle=v1.2.3 - Sub & Title\n"
+    facts = "name=demo\nversion=1.2.3\ntag=v1.2.3\nfinal=true\n"
+    facts += "title=v1.2.3 - Sub & Title\n"
     assert capsys.readouterr().out == facts
     assert output.read_text() == "earlier=kept\n" + facts
     assert notes.read_text().startswith("- Features\n    - Nested bullet")

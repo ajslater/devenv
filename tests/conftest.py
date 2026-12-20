@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from tests.bin_project import Project
+from tests.release_repo import Release, make_release
 
 _SYSTEM_PATH = ("/usr/bin", "/bin")
 _STRIPPED_ENV_PREFIXES = ("BASH_FUNC_", "FAKE_")
@@ -86,3 +87,9 @@ def project(tmp_path: Path, bash: str) -> Project:
     log = tmp_path / "calls.jsonl"
     env["FAKE_TOOL_LOG"] = str(log)
     return Project(root.resolve(), fakebin, log, env)
+
+
+@pytest.fixture
+def release(tmp_path: Path) -> Release:
+    """Origin with v1.2.2 on both branches, then a v1.2.3 squash on main."""
+    return make_release(tmp_path)

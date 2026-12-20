@@ -445,6 +445,13 @@ whose version matches the dev machines.
 
 - `.github/workflows/devenv-release.yml`: a reusable workflow that tags the
   release, creates the GitHub Release from NEWS.md and merges main into develop.
+  Given its optional `discord-webhook` secret, a second job then posts a final
+  release's NEWS.md section to that Discord channel, as a card linked to the
+  GitHub Release. It posts only after the run that created the GitHub Release,
+  so re-running a finished release never posts again, and "Re-run failed jobs"
+  retries a failed post alone. Only that job's post step sees the webhook.
+  `bin/release-tag.sh --dry-run announce` prints the latest release's card
+  without posting it.
 - `.github/actions/devenv-ci-container`: pulls the CI image by digest and starts
   the CI container.
 - `.github/actions/devenv-lint-tools`: installs the latest lint tools with
@@ -466,11 +473,15 @@ of an action together; a test requires one pin per action.
 The `gha_std` feature, which also needs `ci`, copies in the standard `ci.yml`.
 It runs `devenv-check`, then publishes to PyPI, then runs `devenv-release`. It
 passes `secrets.PYPI_TOKEN` to `devenv-pypi`, so deleting that secret switches
-the project to trusted publishing. Its required check is
-`CI / Lint, Test & Build Dist`. A newer push cancels a pull request's run, but a
-main run that has started always finishes, so a release is never cut between the
-PyPI upload and the tag. A project that needs its own jobs drops `gha_std` and
-owns its `ci.yml`, composing the same blocks. To add your own jobs:
+the project to trusted publishing. It passes `secrets.DISCORD_RELEASES_WEBHOOK`
+to `devenv-release`, so a project announces its final releases once that secret
+holds a Discord webhook URL (channel settings, Integrations, Webhooks):
+`gh secret set DISCORD_RELEASES_WEBHOOK --repo OWNER/REPO`. Without it nothing
+is announced. Its required check is `CI / Lint, Test & Build Dist`. A newer push
+cancels a pull request's run, but a main run that has started always finishes,
+so a release is never cut between the PyPI upload and the tag. A project that
+needs its own jobs drops `gha_std` and owns its `ci.yml`, composing the same
+blocks. To add your own jobs:
 
 1. Your jobs `needs: ci` and run under
    `!cancelled() && needs.ci.result == 'success' && needs.ci.outputs.deploy == 'true'`.
@@ -481,6 +492,9 @@ owns its `ci.yml`, composing the same blocks. To add your own jobs:
    `== 'success'`. Allow `'skipped'` only for jobs that are legitimately
    optional.
 4. The job that runs `devenv-pypi` grants `id-token: write`.
+5. The release job passes the webhook by name,
+   `secrets: { discord-webhook: ${{ secrets.DISCORD_RELEASES_WEBHOOK }} }`,
+   never `secrets: inherit`.
 
 The repository variable `RELEASE_AUTOMATION=off` turns off the preflight and the
 release job.

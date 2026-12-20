@@ -137,13 +137,14 @@ def test_actionlint_child_repo(tmp_path: Path, name: str) -> None:
 
 @pytest.mark.skipif(not (_ACTIONLINT and _GIT), reason="needs actionlint and git")
 def test_actionlint_checks_the_call_contract(tmp_path: Path) -> None:
-    """An unknown input or output in a caller fails, so the test above means something."""
+    """An unknown input, output or secret in a caller fails, so the test above means something."""
     caller = STD_CALLER.read_text()
     caller = caller.replace("outputs.deploy ==", "outputs.deploy_it ==")
     caller = caller.replace(
         "uses: ./.github/workflows/devenv-check.yml",
         "uses: ./.github/workflows/devenv-check.yml\n    with:\n      bogus: x",
     )
+    caller = caller.replace("discord-webhook:", "discord-hook:")
     repo = _child_repo(tmp_path, caller)
 
     result = _actionlint(repo)
@@ -151,6 +152,7 @@ def test_actionlint_checks_the_call_contract(tmp_path: Path) -> None:
     assert result.returncode == 1
     assert 'input "bogus" is not defined' in result.stdout
     assert 'property "deploy_it" is not defined' in result.stdout
+    assert 'secret "discord-hook" is not defined' in result.stdout
 
 
 @pytest.mark.skipif(not _ACTIONLINT, reason="needs actionlint")

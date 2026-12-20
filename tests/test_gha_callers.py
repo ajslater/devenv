@@ -2,8 +2,8 @@
 The rules every caller of devenv-check follows.
 
 The standard copy/gha_std ci.yml and codex- and native-shaped fixtures with
-their own jobs between ci and release, and what PyPI trusted publishing needs
-from them.
+their own jobs between ci and release, the one secret the release takes, and
+what PyPI trusted publishing needs from them.
 """
 
 from typing import Any
@@ -123,6 +123,23 @@ def test_caller_release_runs_last(name: str) -> None:
     assert release["permissions"] == {"contents": "write"}
     deploy_jobs = set(_downstream(jobs)) - {release_id}
     assert deploy_jobs <= _ancestors(jobs, release_id)
+
+
+@pytest.mark.parametrize("name", CALLERS)
+def test_caller_release_passes_only_the_webhook(name: str) -> None:
+    """
+    The release gets the Discord webhook by name, never secrets: inherit.
+
+    One Actions secret, DISCORD_RELEASES_WEBHOOK, serves every project.
+    """
+    (release,) = [
+        job for job in _caller_jobs(name).values() if job.get("uses") == _CALL_RELEASE
+    ]
+    declared = trigger(load(WORKFLOWS / "devenv-release.yml"))["workflow_call"]
+    assert set(release["secrets"]) == set(declared["secrets"])
+    assert release["secrets"] == {
+        "discord-webhook": "${{ secrets.DISCORD_RELEASES_WEBHOOK }}"
+    }
 
 
 # ---------------------------------------------------------------------------
