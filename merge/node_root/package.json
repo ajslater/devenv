@@ -73,7 +73,7 @@
     "eslint-plugin-security": "^4.0.0",
     "eslint-plugin-sonarjs": "^4.0.0",
     "eslint-plugin-toml": "^1.0.0",
-    "eslint-plugin-unicorn": ">=74.0.0",
+    "eslint-plugin-unicorn": ">=81.0.2",
     "eslint-plugin-yml": "^3.0.0",
     "prettier": "^3.6.2",
     "prettier-plugin-nginx": "^2.0.0",
