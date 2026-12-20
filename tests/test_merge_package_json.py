@@ -419,8 +419,9 @@ def test_merge_keeps_a_drifted_project_s_own_steps_and_specs(drifted: dict) -> N
 def test_merge_resolves_a_drifted_project_s_dev_dependencies(drifted: dict) -> None:
     """Its dev specs resolve against the template's and retired ones go."""
     dev = drifted["devDependencies"]
-    assert dev["eslint"] == "^10.9.0"
-    assert dev["eslint-plugin-unicorn"] == ">=74.0.0"
+    template = json.loads(_TEMPLATE.read_text())["devDependencies"]
+    assert dev["eslint"] == template["eslint"]
+    assert dev["eslint-plugin-unicorn"] == template["eslint-plugin-unicorn"]
     assert dev["local-config"] == "link:../config"
     assert "remark-gfm" not in dev
 
