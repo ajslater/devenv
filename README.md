@@ -424,16 +424,10 @@ whose version matches the dev machines.
       image.
     - The `Lint, Test & Build Dist` aggregator, which is the required check.
 
-    Its inputs are `matrix` (the check combos), `ci-target` (the Dockerfile
-    stage), `container`, `runner`, `release-preflight` and `retention-days`. Its
-    outputs `deploy`, `release`, `version` and `final` are the only trigger
-    logic that later jobs need; `dist_found`, `source_run_id` and `tree`
-    describe a reused dist.
-
-    Projects that cannot run in a Linux container (wpls needs macOS) pass
-    `container: false` and `runner: macos-latest`. Then no image is built, and
-    each combo runs `make install` and its targets directly on that runner. A
-    combo that runs lint first installs the lint tools with brew.
+    The gate reads the project's settings, below. The workflow's inputs are only
+    `release-preflight` and `retention-days`. Its outputs `deploy`, `release`,
+    `version`, `final` and `docker` are the only trigger logic that later jobs
+    need; `dist_found`, `source_run_id` and `tree` describe a reused dist.
 
     A pull request into develop runs the checks only from `pre-release` or from
     a version branch, `v` and a digit such as `v1.2.3`. Any other pull request
@@ -455,6 +449,10 @@ whose version matches the dev machines.
 - `bin/release-tag.sh`, the release steps both workflows run, and the
   `bin/release_info.py` and `bin/release_discord.py` it calls.
   `bin/release-tag.sh --help` lists the steps.
+- `.github/workflows/devenv-docker.yml`,
+  `.github/workflows/devenv-docker-hub.yml` and `bin/docker-release.sh`: the
+  Docker release, below.
+- `bin/ci_config.py`, which reads the project's settings for the gate.
 - `.github/actions/devenv-ci-container`: pulls the CI image by digest and starts
   the CI container.
 - `.github/actions/devenv-lint-tools`: installs the latest lint tools with
@@ -473,31 +471,81 @@ Third-party actions are pinned by commit SHA with the release as a comment
 (`uses: actions/checkout@<sha> # v6.1.0`). Bump them here, and change every use
 of an action together; a test requires one pin per action.
 
-The `gha_std` feature, which also needs `ci`, copies in the standard `ci.yml`.
-It runs `devenv-check`, then publishes to PyPI, then runs `devenv-release`. It
-passes `secrets.PYPI_TOKEN` to `devenv-pypi`, so deleting that secret switches
-the project to trusted publishing. It passes `secrets.DISCORD_RELEASES_WEBHOOK`
-to `devenv-release`, so a project announces its final releases once that secret
+The `gha_std` feature, which also needs `ci`, copies in the standard `ci.yml`,
+which every `ci` project runs. It runs `devenv-check`, then `devenv-docker`,
+then PyPI beside `devenv-docker-hub`, then `devenv-release`. It passes
+`secrets.PYPI_TOKEN` to `devenv-pypi`, so deleting that secret switches the
+project to trusted publishing. It passes `secrets.DISCORD_RELEASES_WEBHOOK` to
+`devenv-release`, so a project announces its final releases once that secret
 holds a Discord webhook URL (channel settings, Integrations, Webhooks):
 `gh secret set DISCORD_RELEASES_WEBHOOK --repo OWNER/REPO`. Without it nothing
 is announced. Its required check is `CI / Lint, Test & Build Dist`. A newer push
 cancels a pull request's run, but a main run that has started always finishes,
-so a release is never cut between the PyPI upload and the tag. A project that
-needs its own jobs drops `gha_std` and owns its `ci.yml`, composing the same
-blocks. To add your own jobs:
+so a release is never cut between the PyPI upload and the tag.
 
-1. Your jobs `needs: ci` and run under
-   `!cancelled() && needs.ci.result == 'success' && needs.ci.outputs.deploy == 'true'`.
-   Never write your own event logic.
-2. Download the dist with `name: python-dist`. It exists whether it was built or
-   reused.
-3. The release job's `needs` lists every deploy job, and each must be
-   `== 'success'`. Allow `'skipped'` only for jobs that are legitimately
-   optional.
-4. The job that runs `devenv-pypi` grants `id-token: write`.
-5. The release job passes the webhook by name,
-   `secrets: { discord-webhook: ${{ secrets.DISCORD_RELEASES_WEBHOOK }} }`,
-   never `secrets: inherit`.
+### Project CI settings
+
+What differs per project goes in `[tool.devenv.ci]` in `pyproject.toml`, never
+in `ci.yml`. The gate reads it with `bin/ci_config.py`, and `make lint` checks
+it, so a typo fails the lint and not a release. Every key is optional. Without
+the table a project gets Lint, Test and Build Dist in an image of the
+Dockerfile's last stage on `ubuntu-latest`, and no Docker release:
+
+```toml
+[tool.devenv.ci]
+target = "codex-ci"  # the CI image's Dockerfile stage; "" is the last
+container = true  # false runs the checks natively on the runner
+runner = "ubuntu-latest"  # the runner of the check jobs
+docker-release = true  # release the last stage to ghcr.io; needs target
+
+# One parallel check job each, replacing the default three.
+[[tool.devenv.ci.check]]
+name = "Test Python"  # the job name
+make = "django-check test-python"  # the make targets it runs
+junit = true  # publish test-results/pytest
+dist = false  # upload dist/ as python-dist; exactly one
+```
+
+Projects that cannot run in a Linux container (wpls needs macOS) set
+`container = false` and `runner = "macos-latest"`. Then no image is built, and
+each check runs `make install` and its targets directly on that runner. A check
+that runs lint first installs the lint tools with brew.
+
+### The Docker release
+
+With `docker-release = true`, a deploy run (a main push, or a `pre-release` pull
+request into develop) releases the Dockerfile's last stage to
+`ghcr.io/<owner>/<repo>`, and only then publishes to PyPI, since a PyPI version
+can never be replaced. `docker-release` needs a `target`, the CI stage, so that
+the release image is not the CI image. Without it the `Docker` and `Docker Hub`
+jobs show as skipped.
+
+- `devenv-docker.yml` builds amd64 and arm64 natively from `python-dist`, pushes
+  `<version>-<arch>`, then joins them into one index tagged `<version>`, and
+  `latest` for a final version. The Dockerfile takes two build args: `VERSION`,
+  the version, and `WHEEL`, the wheel's file name in `dist/`.
+- `devenv-docker-hub.yml` mirrors a final release to `docker.io/<owner>/<repo>`
+  as `<version>` and `latest`, beside the PyPI upload, so a failure there holds
+  back only the release. It builds the project's `hub.Dockerfile`, which is
+  `FROM` the ghcr.io image, takes the build arg `VERSION` and is the one place
+  that says what the mirror is. Keep it free of `RUN`: buildx then writes a new
+  image config over the same layers, with no QEMU. The standard `ci.yml` passes
+  it `secrets.DOCKER_USER` and `secrets.DOCKER_PASS`; its steps skip without the
+  password, so deleting `DOCKER_PASS` ends the mirror.
+- `bin/docker-release.sh` writes both indexes, each annotated with every
+  `org.opencontainers.image.*` label of its amd64 image, so the Dockerfile's
+  `LABEL`s say them once. `bin/docker-release.sh --dry-run manifest` with
+  `IMAGE` and `VERSION` set prints the index it would push.
+
+A skipped Docker job lets PyPI and the release run only when the project
+switched it off: `docker-release` is off, or for the mirror the version is a
+pre-release. A failed or cancelled one never does.
+
+No project needs to own its `ci.yml`. One that must anyway drops `gha_std` and
+composes the same blocks the way the standard `ci.yml` does: later jobs
+`needs: ci` and read its outputs under `!cancelled()` and an explicit
+`needs.X.result`, the PyPI job grants `id-token: write` and runs in `ci.yml`
+itself, and secrets go by name, never `secrets: inherit`.
 
 The repository variable `RELEASE_AUTOMATION=off` turns off the preflight and the
 release job.

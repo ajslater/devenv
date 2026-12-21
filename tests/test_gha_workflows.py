@@ -2,7 +2,8 @@
 The devenv CI building blocks in copy/ci/.github.
 
 Structural invariants that keep the gate, the fail-fast matrix and the
-required-check aggregator honest, and the release workflow.
+required-check aggregator honest, and the release workflow. The Docker
+workflows are in test_gha_docker.py.
 """
 
 import json
@@ -42,7 +43,7 @@ def _all_steps() -> Iterator[tuple[str, dict[str, Any]]]:
 def test_every_managed_file_says_so() -> None:
     """A child repo's copy tells you to edit it in devenv instead."""
     managed = [*WORKFLOWS.glob("devenv-*.yml"), *ACTIONS.glob("devenv-*/action.yml")]
-    assert len(managed) == 5  # noqa: PLR2004
+    assert len(managed) == 7  # noqa: PLR2004
     for path in managed:
         assert path.read_text().startswith(_MANAGED), path
 
@@ -51,7 +52,9 @@ def test_check_matrix_fails_fast() -> None:
     """The first failing combo cancels the rest; nothing may swallow a failure."""
     check = _JOBS["check"]
     assert check["strategy"]["fail-fast"] is True
-    assert check["strategy"]["matrix"]["include"] == "${{ fromJSON(inputs.matrix) }}"
+    assert check["strategy"]["matrix"]["include"] == (
+        "${{ fromJSON(needs.gate.outputs.matrix) }}"
+    )
     assert check["name"] == "${{ matrix.name }}"
     for job_id, job in _JOBS.items():
         # Only the housekeeping prune may fail without failing CI.
@@ -60,17 +63,18 @@ def test_check_matrix_fails_fast() -> None:
         assert "continue-on-error" not in step, (job_id, step)
 
 
-def test_default_matrix() -> None:
-    """Test publishes junit and Build Dist uploads the dist."""
-    matrix = json.loads(_CALL["inputs"]["matrix"]["default"])
-    assert [(combo["name"], combo["make"]) for combo in matrix] == [
-        ("Lint", "lint"),
-        ("Test", "test"),
-        ("Build Dist", "build"),
-    ]
-    _, test, build = matrix
-    for flag, owner in (("junit", test), ("dist", build)):
-        assert [combo for combo in matrix if combo.get(flag)] == [owner], flag
+def test_project_settings_come_from_the_gate() -> None:
+    """
+    [tool.devenv.ci] replaced the inputs, so a caller passes none of them.
+
+    The gate reads the table; release-preflight and retention-days stay.
+    """
+    assert set(_CALL["inputs"]) == {"release-preflight", "retention-days"}
+    outputs = _JOBS["gate"]["outputs"]
+    for key in ("ci-target", "container", "runner", "docker", "matrix"):
+        assert outputs[key] == f"${{{{ steps.info.outputs.{key} }}}}", key
+    ((_, build),) = _uses("docker/build-push-action@")
+    assert build["with"]["target"] == "${{ needs.gate.outputs.ci-target }}"
 
 
 def _uses(prefix: str) -> list[tuple[str, dict[str, Any]]]:
@@ -120,16 +124,15 @@ def test_check_waits_for_the_gate_and_image() -> None:
     assert "needs.gate.result == 'success'" in condition
     assert "needs.gate.outputs.dist_found != 'true'" in condition
     assert "needs.image.result == 'success'" in condition
-    assert "!inputs.container && needs.image.result == 'skipped'" in condition
+    assert (
+        "needs.gate.outputs.container != 'true' && needs.image.result == 'skipped'"
+    ) in condition
 
 
 def test_native_mode() -> None:
-    """container: false skips the image and runs the check on inputs.runner."""
-    inputs = _CALL["inputs"]
-    assert inputs["container"]["default"] is True
-    assert inputs["runner"]["default"] == "ubuntu-latest"
-    assert _JOBS["image"]["if"].startswith("inputs.container && ")
-    assert _JOBS["check"]["runs-on"] == "${{ inputs.runner }}"
+    """Without the container the image is skipped and the check runs on the runner."""
+    assert _JOBS["image"]["if"].startswith("needs.gate.outputs.container == 'true' && ")
+    assert _JOBS["check"]["runs-on"] == "${{ needs.gate.outputs.runner }}"
     for job_id in ("gate", "image", "prune", "result"):
         assert _JOBS[job_id]["runs-on"] == "ubuntu-latest", job_id
 
@@ -137,12 +140,12 @@ def test_native_mode() -> None:
 def test_native_mode_installs_and_runs_make_on_the_runner() -> None:
     """Without the container, the check installs the project and runs make itself."""
     steps = {step.get("name"): step for step in _steps("check")}
-    assert steps["Start CI container"]["if"] == "inputs.container"
+    assert steps["Start CI container"]["if"] == "needs.gate.outputs.container == 'true'"
     for name in ("Set up uv", "Set up bun", "Install"):
-        assert steps[name]["if"] == "${{ !inputs.container }}", name
+        assert steps[name]["if"] == "needs.gate.outputs.container != 'true'", name
     assert "make install" in steps["Install"]["run"]
     work = steps["${{ matrix.name }}"]
-    assert work["env"]["IN_CONTAINER"] == "${{ inputs.container }}"
+    assert work["env"]["IN_CONTAINER"] == "${{ needs.gate.outputs.container }}"
     assert 'docker exec "$CI_CONTAINER" make "${targets[@]}"' in work["run"]
     assert '\n  make "${targets[@]}"\n' in work["run"]
 
@@ -157,7 +160,9 @@ def test_native_lint_combos_install_the_lint_tools() -> None:
     ((job_id, step),) = _uses("./.github/actions/devenv-lint-tools")
     assert job_id == "check"
     assert step["name"] == "Install lint tools"
-    assert step["if"] == "${{ !inputs.container && contains(matrix.make, 'lint') }}"
+    assert step["if"] == (
+        "needs.gate.outputs.container != 'true' && contains(matrix.make, 'lint')"
+    )
     assert "with" not in step
     names = [step.get("name") for step in _steps("check")]
     assert names.index("Install lint tools") < names.index("Install")
@@ -278,9 +283,18 @@ def test_marker_names_agree() -> None:
 
 
 def test_outputs_come_from_the_gate() -> None:
-    """The gate is the only job with trigger logic, so it owns every output."""
+    """
+    The gate is the only job with trigger logic, so it owns every output.
+
+    Its settings outputs other than docker only steer devenv-check's own jobs.
+    """
     gate_outputs = _JOBS["gate"]["outputs"]
-    assert set(_CALL["outputs"]) == set(gate_outputs)
+    assert set(gate_outputs) - set(_CALL["outputs"]) == {
+        "ci-target",
+        "container",
+        "runner",
+        "matrix",
+    }
     for name, output in _CALL["outputs"].items():
         assert output["value"] == f"${{{{ jobs.gate.outputs.{name} }}}}"
 

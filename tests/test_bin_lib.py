@@ -375,6 +375,40 @@ def test_lint_ci_skips_a_missing_actionlint_out_loud(ci: Project) -> None:
     assert "skipped: actionlint not installed" in result.stderr
 
 
+def test_lint_ci_checks_the_ci_settings(ci: Project) -> None:
+    """With a pyproject.toml, [tool.devenv.ci] is checked by a Python uv finds."""
+    ci.install("ci/ci_config.py")
+    (ci.root / "pyproject.toml").write_text("[tool.devenv.ci]\n")
+    ci.fake("uv", "actionlint")
+
+    result = ci.script("lint-ci.sh")
+
+    assert result.returncode == 0, result.stderr
+    assert ci.argvs("uv") == [
+        [
+            "run",
+            "--no-project",
+            "--python",
+            ">=3.11",
+            "bin/ci_config.py",
+            "--check",
+        ]
+    ]
+    assert [call["tool"] for call in ci.calls()] == ["uv", "actionlint"]
+
+
+def test_lint_ci_fails_on_bad_ci_settings(ci: Project) -> None:
+    """A failed check fails make lint before actionlint runs."""
+    ci.install("ci/ci_config.py")
+    (ci.root / "pyproject.toml").write_text("[tool.devenv.ci]\n")
+    ci.fake("uv", "actionlint")
+
+    result = ci.script("lint-ci.sh", FAKE_FAIL="--check", FAKE_FAIL_STATUS="2")
+
+    assert result.returncode == 2  # noqa: PLR2004
+    assert ci.argvs("actionlint") == []
+
+
 def test_lint_ci_without_workflows_needs_nothing(project: Project) -> None:
     """No workflows, nothing to lint, nothing to report."""
     project.install("common/_lib.sh", "ci/lint-ci.sh")
