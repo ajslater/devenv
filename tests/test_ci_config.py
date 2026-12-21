@@ -7,6 +7,7 @@ to. Each rejection exits 2 with one line, so make lint names the mistake.
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 import tomllib
@@ -197,15 +198,22 @@ def test_docker_release_needs_a_ci_stage_and_the_container(
         _read(text)
 
 
-def _run(tmp_path: Path, text: str, *args: str) -> subprocess.CompletedProcess[str]:
+def _run(
+    tmp_path: Path, text: str, *args: str, github_actions: str = ""
+) -> subprocess.CompletedProcess[str]:
+    """Run the script with GITHUB_ACTIONS as given, not as this run has it."""
     pyproject = tmp_path / "pyproject.toml"
     pyproject.write_text(text)
+    env = {key: value for key, value in os.environ.items() if key != "GITHUB_ACTIONS"}
+    if github_actions:
+        env["GITHUB_ACTIONS"] = github_actions
     return subprocess.run(  # noqa: S603
         [sys.executable, str(_SCRIPT), "--pyproject", str(pyproject), *args],
         cwd=tmp_path,
         check=False,
         capture_output=True,
         text=True,
+        env=env,
     )
 
 
@@ -237,14 +245,24 @@ def test_cli_check_prints_nothing(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("check", [(), ("--check",)])
-def test_cli_error_is_one_line(tmp_path: Path, check: tuple[str, ...]) -> None:
+@pytest.mark.parametrize(
+    ("github_actions", "prefix"), [("", "ERROR: "), ("true", "::error::")]
+)
+def test_cli_error_is_one_line(
+    tmp_path: Path, check: tuple[str, ...], github_actions: str, prefix: str
+) -> None:
     """An invalid table exits 2 with one line naming the file and the key."""
-    result = _run(tmp_path, "[tool.devenv.ci]\nrunr = 'x'\n", *check)
+    result = _run(
+        tmp_path,
+        "[tool.devenv.ci]\nrunr = 'x'\n",
+        *check,
+        github_actions=github_actions,
+    )
 
     assert result.returncode == _EXIT_CONTENT_ERROR
     assert result.stdout == ""
     (line,) = result.stderr.splitlines()
-    assert line.startswith("ERROR: ")
+    assert line.startswith(prefix)
     assert line.endswith("pyproject.toml: tool.devenv.ci has an unknown key: runr")
 
 
