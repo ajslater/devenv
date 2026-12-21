@@ -99,8 +99,7 @@ With `frontend`, the root lint and fix skip `frontend/`
 (`merge/frontend/package.json` passes `--ignore-pattern frontend/` and
 `merge/frontend/.prettierignore` lists it) and run `make -C frontend lint` and
 `fix`, so `frontend/` must run ESLint and Prettier itself. Codex is the only
-frontend project; its frontend went unlinted from Oct 18 until codex PR #1022
-hooked them into `frontend/cfg/codex-frontend.mk`.
+frontend project; its `frontend/cfg/codex-frontend.mk` runs them.
 
 ### Key Directories
 
