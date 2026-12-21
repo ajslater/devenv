@@ -28,6 +28,8 @@ _SPEC.loader.exec_module(ci_config)
 
 CIConfigError = ci_config.CIConfigError
 _EXIT_CONTENT_ERROR = 2
+# The runner sets these; ci_config.py annotates its errors when GITHUB_ACTIONS is.
+_RUNNER_KEYS = frozenset(("CI", "GITHUB_ACTIONS"))
 
 # devenv-check.yml's input defaults before 0.7.0 moved them here.
 _OLD_MATRIX = [
@@ -198,22 +200,30 @@ def test_docker_release_needs_a_ci_stage_and_the_container(
         _read(text)
 
 
-def _run(
-    tmp_path: Path, text: str, *args: str, github_actions: str = ""
+def _script(
+    cwd: Path, *args: str, github_actions: str = ""
 ) -> subprocess.CompletedProcess[str]:
-    """Run the script with GITHUB_ACTIONS as given, not as this run has it."""
-    pyproject = tmp_path / "pyproject.toml"
-    pyproject.write_text(text)
-    env = {key: value for key, value in os.environ.items() if key != "GITHUB_ACTIONS"}
+    """Run the script without the runner's CI variables, or GITHUB_ACTIONS as given."""
+    env = {key: value for key, value in os.environ.items() if key not in _RUNNER_KEYS}
     if github_actions:
         env["GITHUB_ACTIONS"] = github_actions
     return subprocess.run(  # noqa: S603
-        [sys.executable, str(_SCRIPT), "--pyproject", str(pyproject), *args],
-        cwd=tmp_path,
+        [sys.executable, str(_SCRIPT), *args],
+        cwd=cwd,
         check=False,
         capture_output=True,
         text=True,
         env=env,
+    )
+
+
+def _run(
+    tmp_path: Path, text: str, *args: str, github_actions: str = ""
+) -> subprocess.CompletedProcess[str]:
+    pyproject = tmp_path / "pyproject.toml"
+    pyproject.write_text(text)
+    return _script(
+        tmp_path, "--pyproject", str(pyproject), *args, github_actions=github_actions
     )
 
 
@@ -269,12 +279,7 @@ def test_cli_error_is_one_line(
 def test_cli_bad_toml_and_missing_file(tmp_path: Path) -> None:
     """Unparsable or absent pyproject.toml exits 2 too."""
     assert _run(tmp_path, "[tool\n").returncode == _EXIT_CONTENT_ERROR
-    missing = subprocess.run(  # noqa: S603
-        [sys.executable, str(_SCRIPT), "--pyproject", str(tmp_path / "nope.toml")],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
+    missing = _script(tmp_path, "--pyproject", str(tmp_path / "nope.toml"))
     assert missing.returncode == _EXIT_CONTENT_ERROR
 
 

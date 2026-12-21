@@ -21,6 +21,15 @@ pytestmark = pytest.mark.skipif(not _JQ, reason="needs jq")
 
 _IMAGE = "ghcr.io/demo/app"
 _HUB = "docker.io/demo/app"
+# The script's inputs, which a caller's shell or the runner may set; the tests
+# give each one where they mean to.
+_SCRIPT_ENV_KEYS = (
+    "DOCKER_RELEASE_DRY_RUN",
+    "FINAL",
+    "GITHUB_STEP_SUMMARY",
+    "HUB_IMAGE",
+    "VERSION",
+)
 _LABELS = {
     "org.opencontainers.image.title": "App",
     "org.opencontainers.image.authors": "A Person <a@example.com>",
@@ -65,6 +74,8 @@ def docker(project: Project) -> Project:
     fake.write_text(_FAKE_DOCKER.format(python=sys.executable))
     fake.chmod(0o755)
     (project.fakebin / "jq").symlink_to(_JQ)
+    for key in _SCRIPT_ENV_KEYS:
+        project.env.pop(key, None)
     project.env["FAKE_DOCKER_LOG"] = str(project.log)
     project.env["FAKE_DOCKER_LABELS"] = json.dumps(_LABELS)
     project.env["IMAGE"] = _IMAGE
