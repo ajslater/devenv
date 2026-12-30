@@ -539,9 +539,27 @@ def test_package_remove_retires_prettier_plugin_sh() -> None:
     Retire its plugin entry and the Dockerfile override that needs its parser.
     """
     retired = json.loads(_PACKAGE_REMOVE.read_text())
-    assert retired["prettier"]["plugins"] == [_SH_PLUGIN]
-    assert retired["prettier"]["overrides"] == [_SH_OVERRIDE]
+    assert _SH_PLUGIN in retired["prettier"]["plugins"]
+    assert _SH_OVERRIDE in retired["prettier"]["overrides"]
     assert _SH_PLUGIN in _removed_node_packages()
+
+
+def test_package_remove_values_keeps_what_defaults_still_hold() -> None:
+    """An array value another feature's template ships stays; the rest go."""
+    data = _package(
+        plugins=["moved", _SH_PLUGIN], overrides=[_XSD_OVERRIDE, _SH_OVERRIDE]
+    )
+    retired = {
+        "prettier": {
+            "plugins": ["moved", _SH_PLUGIN],
+            "overrides": [_XSD_OVERRIDE, _SH_OVERRIDE],
+        }
+    }
+    defaults = {"prettier": {"plugins": ["moved"], "overrides": [_XSD_OVERRIDE]}}
+
+    merge_package_json.remove_values(data, retired, defaults)
+
+    assert data["prettier"] == {"plugins": ["moved"], "overrides": [_XSD_OVERRIDE]}
 
 
 def test_package_remove_values_retires_script_step() -> None:
@@ -881,17 +899,18 @@ def test_old_gate_script_is_retired() -> None:
     assert (_ROOT / "copy" / "ci" / "bin" / "ci-reuse-dist.sh").is_file()
 
 
-# python shipped these until 0.6.1, when they moved to ci. Retiring them is
-# the only way to take them from a project without ci whose copy is older than
-# devenv's, which delete_disabled_files leaves; update_devenv deletes before
-# it copies, so a ci project gets them straight back.
-_CI_RELEASE_SCRIPTS = frozenset(
-    {
-        "bin/release-tag.sh",
-        "bin/release_info.py",
-        "bin/release_discord.py",
-    }
-)
+# Files that moved to another feature, and the version that moved them: from
+# python to ci, and from node_root to web. Retiring them is the only way to take
+# them from a project without the new feature whose copy is older than devenv's,
+# which delete_disabled_files leaves; update_devenv deletes before it copies, so
+# a project with the feature gets them straight back.
+_MOVED_FILES = {
+    "bin/release-tag.sh": ("ci", "0.6.1"),
+    "bin/release_info.py": ("ci", "0.6.1"),
+    "bin/release_discord.py": ("ci", "0.6.1"),
+    ".browserslistrc": ("web", "0.9.0"),
+    "cfg/browser-floor.js": ("web", "0.9.0"),
+}
 
 
 def _copied() -> dict[str, set[str]]:
@@ -908,20 +927,17 @@ def test_no_copied_file_is_also_removed() -> None:
     """
     update_devenv deletes before it copies, so a file in both never goes.
 
-    Only the ci release scripts may be both, retired from every project
-    stamped before 0.6.1 and shipped by ci alone.
+    Only a file that moved to another feature may be both, retired from every
+    project stamped before the move and shipped by its new feature alone.
     """
     copied = _copied()
-    remove_files = _ROOT / "remove_files.txt"
+    lines = (_ROOT / "remove_files.txt").read_text().splitlines()
 
-    assert copied.keys() & _removed_files() == _CI_RELEASE_SCRIPTS
-    assert {script: copied[script] for script in _CI_RELEASE_SCRIPTS} == {
-        script: {"ci"} for script in _CI_RELEASE_SCRIPTS
-    }
-    assert set(read_lines(remove_files, parse_version("0.6.0"))) >= _CI_RELEASE_SCRIPTS
-    assert not _CI_RELEASE_SCRIPTS & set(
-        read_lines(remove_files, parse_version("0.6.1"))
-    )
+    assert copied.keys() & _removed_files() == _MOVED_FILES.keys()
+    for name, (feature, version) in _MOVED_FILES.items():
+        since = [line for line in lines[: lines.index(name)] if "# since " in line]
+        assert copied[name] == {feature}, name
+        assert since[-1] == f"# since {version}", name
 
 
 # ---------------------------------------------------------------------------

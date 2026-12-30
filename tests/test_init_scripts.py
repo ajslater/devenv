@@ -50,13 +50,16 @@ def project(tmp_path: Path) -> Path:
 
 def test_init_sets_up_a_new_project(project: Path) -> None:
     """A new dir gets git, starters, feature makefiles and an update."""
-    result = _run("init-project.sh", project, "python", "docs", "node", "node_root")
+    result = _run(
+        "init-project.sh", project, "python", "docs", "node", "node_root", "web"
+    )
 
     assert result.returncode == 0, result.stderr
     assert (project / ".git").is_dir()
     makefile = (project / "Makefile").read_text()
     assert "include cfg/docs.mk\n" in makefile
     assert "# include cfg/docs.mk" not in makefile
+    assert "include cfg/node_root.mk\ninclude cfg/web.mk\n" in makefile
     assert (project / "eslint.config.js").is_file()
     assert 'requires-python = ">=3.15"' in (project / "pyproject.toml").read_text()
     assert (project.parent / "stubs" / "make.args").read_text() == (
@@ -80,6 +83,7 @@ def test_init_without_defaults_makes_a_bash_project(project: Path) -> None:
     assert "include cfg/common.mk\n" in makefile
     assert "# include cfg/python.mk\n" in makefile
     assert "# include cfg/node_root.mk\n" in makefile
+    assert "# include cfg/web.mk\n" in makefile
     assert (project / "bin" / "sh-tools.sh").is_file()
     for name in ("pyproject.toml", "package.json", "eslint.config.js"):
         assert not (project / name).exists(), name

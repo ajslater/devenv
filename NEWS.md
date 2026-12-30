@@ -1,5 +1,31 @@
 # devenv News
 
+## v0.9.0
+
+### 💥 Breaking Changes
+
+> [!WARNING]
+>
+> - Browser lint, the browser floor and nginx formatting moved from `node_root`
+>   to a new `web` feature. In a project with web code, run
+>   `uv run ../devenv/scripts/add_features.py web` before updating, and spread
+>   `webConfig` from `cfg/eslint.config.web.js` after the base config. Without
+>   `web`, the update removes `.browserslistrc`, `cfg/browser-floor.js` and six
+>   node packages.
+> - Import `browserFloor` from `cfg/eslint.config.web.js`.
+> - `JS_PRESETS` and the base config no longer have the `compat` and
+>   `no-unsanitized` rules, the browser's globals or HTML files. Add
+>   `WEB_JS_PRESETS` wherever you extend `JS_PRESETS` onto browser code.
+
+### ✨ Added
+
+- The `web` feature, for projects with code that a browser runs.
+
+### 🐛 Fixed
+
+- The update keeps a retired `package.json` package or value that another
+  enabled feature still ships.
+
 ## v0.8.0
 
 ### ✨ Added

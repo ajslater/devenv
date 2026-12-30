@@ -14,6 +14,7 @@ DEVENV_SRC := ../devenv
 # include cfg/docs.mk
 # include cfg/node.mk
 # include cfg/node_root.mk
+# include cfg/web.mk
 include cfg/common.mk
 include cfg/help.mk
 

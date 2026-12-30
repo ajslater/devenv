@@ -216,7 +216,7 @@ def test_the_eslint_d_pattern_spares_its_callers(
 
 def test_prettier_nginx_uses_bunx(project: Project) -> None:
     """The nginx configs go through bunx prettier, like every other format."""
-    project.install("frontend/prettier-nginx.sh")
+    project.install("web/prettier-nginx.sh")
     project.fake("bunx", "prettier")
     (project.root / "nginx" / "http.d").mkdir(parents=True)
 

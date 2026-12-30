@@ -83,7 +83,10 @@ Retirement, applied to the merged result:
   --remove-values FILE  drops the array values and script commands it lists
                         at the same key path; an object under a script swaps
                         each command it names for its value, in place.
-  An object or array that either option empties is dropped too.
+  A package or array value that a file before the last one still gives stays:
+  one that moved to another feature's template leaves only the projects
+  without that feature. An object or array that either option empties is
+  dropped too.
 
 Examples:
   # Merge the template into a project, as update-devenv does
@@ -311,13 +314,29 @@ def _without_packages(section: Any, retired: frozenset[str]) -> Any:
             return section
 
 
-def remove_packages(data: dict[str, Any], retired: frozenset[str]) -> None:
+def _shipped_packages(defaults: dict[str, Any]) -> frozenset[str]:
+    """Return the packages in any dependency section of defaults."""
+    return frozenset(
+        name
+        for key, section in defaults.items()
+        if _is_dependency_key(key) and isinstance(section, dict | list)
+        for name in section
+    )
+
+
+def remove_packages(
+    data: dict[str, Any],
+    retired: frozenset[str],
+    defaults: dict[str, Any] | None = None,
+) -> None:
     """
     Drop retired packages from every dependency section, in place.
 
-    An object section loses the package's key and an array section, such as
-    bundledDependencies, its name. A section emptied this way is removed.
+    A package that defaults still holds stays. An object section loses the
+    package's key and an array section, such as bundledDependencies, its name.
+    A section emptied this way is removed.
     """
+    retired -= _shipped_packages(defaults or {})
     for key in [key for key in data if _is_dependency_key(key)]:
         section = data[key]
         kept = _without_packages(section, retired)
@@ -425,26 +444,38 @@ def merge_package_json_files(
     return result
 
 
-def remove_values(data: Any, retired: Any) -> None:
+def _default(defaults: Any, key: str) -> Any:
+    """Return what defaults holds at key, or None."""
+    return defaults.get(key) if isinstance(defaults, dict) else None
+
+
+def _remove_items(target: list[Any], retired: list[Any], shipped: Any) -> None:
+    """Drop retired items from target, in place, but for those shipped holds."""
+    kept = shipped if isinstance(shipped, list) else []
+    target[:] = [item for item in target if item not in retired or item in kept]
+
+
+def remove_values(data: Any, retired: Any, defaults: Any = None) -> None:
     """
     Remove retired values from data, in place.
 
     retired mirrors data's structure. A list under an array key names values
-    to drop from that array; a list under a script key names commands to drop
-    from its `&&` chain, and an object there swaps each command it names for
-    its value, in place. A value matches only when it is equal as a whole, so
-    an object is dropped only if every field matches. A dict or array emptied
-    by retirement is removed, so a fully retired config key vanishes instead
-    of lingering as `{}` or `[]`. Missing keys are ignored and everything else
-    keeps its order.
+    to drop from that array, except those defaults still holds there: a value
+    that moved to another feature's template leaves only the projects without
+    that feature. A list under a script key names commands to drop from its
+    `&&` chain, and an object there swaps each command it names for its value,
+    in place. A value matches only when it is equal as a whole, so an object is
+    dropped only if every field matches. A dict or array emptied by retirement
+    is removed, so a fully retired config key vanishes instead of lingering as
+    `{}` or `[]`. Missing keys are ignored and everything else keeps its order.
     """
     for key, value in retired.items():
         target = data.get(key) if isinstance(data, dict) else None
         match value, target:
             case dict(), dict():
-                remove_values(target, value)
+                remove_values(target, value, _default(defaults, key))
             case list(), list():
-                target[:] = [item for item in target if item not in value]
+                _remove_items(target, value, _default(defaults, key))
             case list(), str():
                 data[key] = _remove_script_commands(target, value)
                 continue
@@ -520,12 +551,14 @@ def main(argv: Sequence[str] | None = None) -> None:
             reason = f"File not found: {filepath}"
             parser.error(reason)
 
-    # Perform the merge, then retire what devenv no longer ships
+    # Perform the merge, then retire what devenv no longer ships. What the files
+    # before the last one still give stays.
     merged_data = merge_package_json_files(args.files, args.list_strategy)
+    defaults = merge_package_json_files(args.files[:-1], args.list_strategy)
     if args.remove:
-        remove_packages(merged_data, frozenset(read_lines(args.remove)))
+        remove_packages(merged_data, frozenset(read_lines(args.remove)), defaults)
     for path in args.remove_values:
-        remove_values(merged_data, load_package_json(path))
+        remove_values(merged_data, load_package_json(path), defaults)
 
     # Output the result
     json_output = json.dumps(merged_data, indent=args.indent, ensure_ascii=False)

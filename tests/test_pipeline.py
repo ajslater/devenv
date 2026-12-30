@@ -11,17 +11,19 @@ import json
 import os
 import stat
 import tomllib
-lazy from pathlib import Path
+from pathlib import Path
 
 import pytest
 import update_devenv
 from _devenv_common import FEATURES
 
+_ROOT = Path(__file__).resolve().parent.parent
 _STUB = "#!/bin/sh\nexit 0\n"
 FEATURE_SETS = {
     "node-only": ("node", "node_root"),
     "python-only": ("python",),
     "defaults": ("common", "node", "node_root", "python"),
+    "web": ("common", "node", "node_root", "web"),
     "no-python": ("common", "docker", "node", "node_root"),
     "no-node-root": ("common", "node"),
     "common-only": ("common",),
@@ -251,26 +253,104 @@ def test_missing_bun_fails_before_touching_the_project(
     assert not any(child.iterdir())
 
 
-def test_node_root_moves_the_browser_floor_to_its_own_file(
+def test_web_moves_the_browser_floor_to_its_own_file(
     child: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """One update ships the floor and its reader and drops the old key."""
     old = ["> 1%", "Firefox ESR", "last 2 versions", "not dead", "not op_mini all"]
     (child / "package.json").write_text(json.dumps({"browserslist": old}))
 
-    _run_update(child, ("common", "node", "node_root"), monkeypatch)
+    _run_update(child, FEATURE_SETS["web"], monkeypatch)
 
     assert (child / ".browserslistrc").is_file()
     assert (child / "cfg" / "browser-floor.js").is_file()
     assert "browserslist" not in json.loads((child / "package.json").read_text())
 
 
+# node_root shipped these to every project until 0.9.0 moved them to web.
+_WEB_FILES = (".browserslistrc", "cfg/browser-floor.js")
+_WEB_TEMPLATE = json.loads((_ROOT / "merge" / "web" / "package.json").read_text())
+
+
+def _seed_080_node_root(project: Path, stamp: str | None) -> None:
+    """Leave project as 0.8.0's node_root did, with that release's file bytes."""
+    (project / "cfg").mkdir()
+    for name in _WEB_FILES:
+        (project / name).write_text(f"devenv 0.8.0's {name}\n")
+    (project / "package.json").write_text(json.dumps(_WEB_TEMPLATE))
+    if stamp:
+        (project / ".devenv-version").write_text(f"{stamp}\n")
+
+
+def _web_parts(project: Path) -> tuple[set[str], set[str], list[dict]]:
+    """Return the packages, plugins and overrides of web's that project has."""
+    package = json.loads((project / "package.json").read_text())
+    prettier, shipped = package["prettier"], _WEB_TEMPLATE["prettier"]
+    return (
+        _WEB_TEMPLATE["devDependencies"].keys() & package["devDependencies"].keys(),
+        {*shipped["plugins"]} & {*prettier["plugins"]},
+        [item for item in shipped["overrides"] if item in prettier["overrides"]],
+    )
+
+
+def test_node_root_alone_ships_nothing_for_browsers(
+    child: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A project whose only JavaScript is its Node configs needs no web parts."""
+    _run_update(child, FEATURE_SETS["node-only"], monkeypatch)
+
+    for name in (*_WEB_FILES, "cfg/eslint.config.web.js", "bin/prettier-nginx.sh"):
+        assert not (child / name).exists(), name
+    assert _web_parts(child) == (set(), set(), [])
+
+
+@pytest.mark.parametrize("stamp", ["0.8.0", None])
+def test_a_project_without_web_loses_the_browser_parts(
+    child: Path, monkeypatch: pytest.MonkeyPatch, stamp: str | None
+) -> None:
+    """Its floor, reader, packages and nginx formatting go in one update."""
+    _seed_080_node_root(child, stamp)
+
+    _run_update(child, FEATURE_SETS["node-only"], monkeypatch)
+    first = _snapshot(child)
+    _run_update(child, FEATURE_SETS["node-only"], monkeypatch)
+
+    assert not [name for name in _WEB_FILES if (child / name).exists()]
+    assert _web_parts(child) == (set(), set(), [])
+    assert _snapshot(child) == first
+
+
+@pytest.mark.parametrize("stamp", ["0.8.0", None])
+def test_a_web_project_keeps_the_browser_parts(
+    child: Path, monkeypatch: pytest.MonkeyPatch, stamp: str | None
+) -> None:
+    """The retired files come back as web's, and nothing leaves package.json."""
+    _seed_080_node_root(child, stamp)
+
+    _run_update(child, FEATURE_SETS["web"], monkeypatch)
+    first = _snapshot(child)
+    # An unstamped project gets every retirement again on its next update.
+    if stamp is None:
+        (child / ".devenv-version").unlink()
+    _run_update(child, FEATURE_SETS["web"], monkeypatch)
+
+    for name in _WEB_FILES:
+        shipped = _ROOT / "copy" / "web" / name
+        assert (child / name).read_bytes() == shipped.read_bytes(), name
+    assert _web_parts(child) == (
+        _WEB_TEMPLATE["devDependencies"].keys(),
+        {*_WEB_TEMPLATE["prettier"]["plugins"]},
+        _WEB_TEMPLATE["prettier"]["overrides"],
+    )
+    assert _snapshot(child) == first
+
+
 @pytest.mark.parametrize("edited", [False, True], ids=["unchanged", "edited"])
 def test_dropping_node_deletes_the_files_it_shipped(
     child: Path, monkeypatch: pytest.MonkeyPatch, *, edited: bool
 ) -> None:
-    """Turning node and node_root off removes their files, not changed ones."""
-    _run_update(child, ("common", "node", "node_root"), monkeypatch)
+    """Turning node, node_root and web off removes their files, not changed ones."""
+    _run_update(child, FEATURE_SETS["web"], monkeypatch)
     node_mk = child / "cfg" / "node.mk"
     if edited:
         node_mk.write_text(f"{node_mk.read_text()}# The project's own line.\n")
@@ -282,7 +362,9 @@ def test_dropping_node_deletes_the_files_it_shipped(
         "bin/kill-eslint_d.sh",
         "cfg/browser-floor.js",
         "cfg/eslint.config.base.js",
+        "cfg/eslint.config.web.js",
         "cfg/node_root.mk",
+        "cfg/web.mk",
     ):
         assert not (child / gone).exists()
     assert node_mk.is_file() == edited
@@ -300,7 +382,7 @@ _RELEASE_PYPROJECT = """\
 
 
 def _ci_bin() -> Path:
-    return Path(__file__).resolve().parent.parent / "copy" / "ci" / "bin"
+    return _ROOT / "copy" / "ci" / "bin"
 
 
 def _seed_release_scripts(project: Path, stamp: str) -> None:

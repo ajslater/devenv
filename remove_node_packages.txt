@@ -20,3 +20,12 @@ eslint-plugin-package-json
 
 # since 0.4.2
 remark-lint-no-duplicate-headings-in-section
+
+# since 0.9.0
+# The web feature's template ships these, so a web project keeps them.
+@mdn/browser-compat-data
+eslint-plugin-compat
+eslint-plugin-es-x
+eslint-plugin-html
+eslint-plugin-no-unsanitized
+prettier-plugin-nginx
