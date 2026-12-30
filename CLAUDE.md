@@ -99,8 +99,11 @@ is project-owned; put project-specific targets there, never in a feature `.mk`.
 With `frontend`, the root lint and fix skip `frontend/`
 (`merge/frontend/package.json` passes `--ignore-pattern frontend/` and
 `merge/frontend/.prettierignore` lists it) and run `make -C frontend lint` and
-`fix`, so `frontend/` must run ESLint and Prettier itself. Codex is the only
-frontend project; its `frontend/cfg/codex-frontend.mk` runs them.
+`fix`, so `frontend/` must run ESLint and Prettier itself. Codex and washboard
+are the frontend projects; each `frontend/cfg/<project>-frontend.mk` runs them.
+`merge/frontend/pyproject-template.toml` excludes `frontend/` from the root's
+Python tools and ships it in the sdist; the python template has no `frontend`
+entry.
 
 `copy/web/.browserslistrc` is the one place the browser floor is declared.
 `cfg/browser-floor.js` reads it, for `browserFloor(files)` in

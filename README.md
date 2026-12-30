@@ -97,7 +97,9 @@ With `frontend`, the root `make lint` and `make fix` skip `frontend/`: ESLint
 gets `--ignore-pattern frontend/` and `.prettierignore` lists it. They run
 `make -C frontend lint` and `fix` instead, so `frontend/` has to run ESLint and
 Prettier itself, through `node_root` in `frontend/Makefile` or its own `lint::`
-and `fix::` in a project `.mk`.
+and `fix::` in a project `.mk`. The feature's `pyproject.toml` template keeps
+the root's Python tools out of `frontend/` too, and puts it in the sdist without
+its `node_modules`.
 
 ## Use
 

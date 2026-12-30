@@ -1,5 +1,13 @@
 # devenv News
 
+## v0.9.2
+
+### ♻️ Changed
+
+- Only the `frontend` feature tells the Python tools and the sdist about
+  `frontend/`. The update removes those `pyproject.toml` entries from projects
+  without it.
+
 ## v0.9.1
 
 ### 🐛 Fixed

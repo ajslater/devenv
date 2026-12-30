@@ -7,7 +7,7 @@ readme = "README.md"
 requires-python = ">=3.15"
 license = "MIT"
 name = "devenv"
-version = "0.9.1"
+version = "0.9.2"
 
 [[project.authors]]
 name = "AJ Slater"
@@ -75,7 +75,6 @@ source-include = [
   "docs/README.md",
   "docs/WINDOWS.md",
   "eslint.config.js",
-  "frontend/**",
   "img/**",
   "mock_comics/**",
   "package.json",
@@ -83,14 +82,13 @@ source-include = [
   "uv.lock",
   "vulture_ignorelist.py",
 ]
-source-exclude = ["**/*\\~", "**/.DS_Store", "frontend/node_modules"]
+source-exclude = ["**/*\\~", "**/.DS_Store"]
 wheel-exclude = ["**/*\\~", "**/.DS_Store"]
 
 [tool.basedpyright]
 exclude = [
   "copy/django/bin/manage.py",
   "dist",
-  "frontend",
   "site",
   "test-results",
   "typings",
@@ -136,7 +134,6 @@ branch = true
 concurrency = ["multiprocessing"]
 omit = [
   "dist/*",
-  "frontend/*",
   "node_modules/*",
   "site/*",
   "test-results/*",
@@ -162,13 +159,12 @@ testpaths = ["tests"]
 pythonpath = [".", "scripts"]
 
 [tool.radon]
-exclude = "*~,config/*,dist/*,frontend/*,node_modules/*,site/*,test-results/*,typings/*,vulture_ignorelist.py,tasks/*"
+exclude = "*~,config/*,dist/*,node_modules/*,site/*,test-results/*,typings/*,vulture_ignorelist.py,tasks/*"
 
 [tool.ruff]
 builtins = ["ic"]
 extend-exclude = [
   "**/.*",
-  "frontend",
   "site",
   "test-results",
   "typings",
@@ -292,7 +288,6 @@ extra-paths = ["scripts"]
 exclude = [
   "**/.*",
   "copy/django/bin/manage.py",
-  "frontend",
   "site",
   "test-results",
   "typings",
@@ -304,7 +299,6 @@ exclude = [
 exclude = [
   "*/.venv/*",
   "*/dist/*",
-  "*/frontend/*",
   "*/node_modules/*",
   "*/site/*",
   "*/test-results/*",

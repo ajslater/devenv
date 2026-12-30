@@ -56,7 +56,6 @@ wheel-exclude = ["**/*\\~", "**/.DS_Store"]
 # basedpyright also excludes "**/.*", "**/__pycache__" and "**/node_modules".
 exclude = [
   "dist",
-  "frontend",
   "site",
   "tasks",
   "test-results",
@@ -100,7 +99,6 @@ branch = true
 concurrency = ["multiprocessing"]
 omit = [
   "dist/*",
-  "frontend/*",
   "node_modules/*",
   "site/*",
   "test-results/*",
@@ -128,7 +126,7 @@ pythonpath = ["."]
 [tool.radon]
 # radon skips hidden dirs and files itself.
 exclude = """
-  *~,config/*,dist/*,frontend/*,node_modules/*,site/*,tasks/*,test-results/*
+  *~,config/*,dist/*,node_modules/*,site/*,tasks/*,test-results/*
   ,typings/*,vulture_ignorelist.py
   """
 
@@ -136,7 +134,6 @@ exclude = """
 builtins = ["ic"]
 extend-exclude = [
   "**/.*",
-  "frontend",
   "site",
   "tasks",
   "test-results",
@@ -263,7 +260,6 @@ python-version = "3.11"
 # ty also excludes "**/dist/", "**/node_modules/" and other build and tool dirs.
 exclude = [
   "**/.*",
-  "frontend",
   "site",
   "tasks",
   "test-results",
@@ -281,7 +277,6 @@ exclude = [
 exclude = [
   "*/.venv/*",
   "*/dist/*",
-  "*/frontend/*",
   "*/node_modules/*",
   "*/site/*",
   "*/tasks/*",

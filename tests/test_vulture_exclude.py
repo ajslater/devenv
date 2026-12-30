@@ -1,5 +1,5 @@
 """
-The pyproject template's vulture excludes.
+The pyproject templates' vulture excludes.
 
 vulture resolves every module it finds and fnmatches the absolute path against
 each exclude pattern, so a pattern must match the whole absolute path of a file
@@ -13,15 +13,23 @@ import pytest
 lazy import tomlkit
 
 _ROOT = Path(__file__).resolve().parent.parent
-_TEMPLATE = _ROOT / "merge" / "python" / "pyproject-template.toml"
+# The frontend feature's template adds its own exclude to python's.
+_TEMPLATES = tuple(
+    _ROOT / "merge" / feature / "pyproject-template.toml"
+    for feature in ("python", "frontend")
+)
 # vulture matches the resolved path, so every file is under the checkout's path,
 # which may itself be under a hidden dir, as a Claude Code worktree is.
 _CHECKOUTS = ("/home/dev/project", "/home/dev/.claude/worktrees/x", "/srv/website")
 
 
 def _excluded(checkout: str, path: str) -> bool:
-    """Match path against the template's excludes as Vulture.scavenge() does."""
-    patterns = tomlkit.parse(_TEMPLATE.read_text())["tool"]["vulture"]["exclude"]
+    """Match path against the templates' excludes as Vulture.scavenge() does."""
+    patterns = [
+        pattern
+        for template in _TEMPLATES
+        for pattern in tomlkit.parse(template.read_text())["tool"]["vulture"]["exclude"]
+    ]
     patterns = [p if any(c in p for c in "*?[") else f"*{p}*" for p in patterns]
     return any(fnmatch(f"{checkout}/{path}", pattern) for pattern in patterns)
 
