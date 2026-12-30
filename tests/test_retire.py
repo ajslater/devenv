@@ -415,6 +415,30 @@ def test_a_project_without_docs_drops_zensical(
     assert groups["dependency-groups"].get("docs") == kept
 
 
+@pytest.mark.parametrize(
+    ("features", "kept"),
+    [
+        (["python"], ["mine~=1.0"]),
+        # django's template ships its own spec, which replaces the old one.
+        (["django", "python"], ["djlint~=1.39", "mine~=1.0"]),
+    ],
+    ids=["no-django", "django"],
+)
+def test_only_a_django_project_keeps_djlint(
+    tmp_path: Path, features: list[str], kept: list[str]
+) -> None:
+    """The djlint that pre-devenv boilerplate listed leaves a project without django."""
+    project = {"dependency-groups": {"lint": ["djlint~=1.3.dev0", "mine~=1.0"]}}
+    (tmp_path / "pyproject.toml").write_text(tomlkit.dumps(project))
+
+    update_devenv.merge_config(_ROOT, tmp_path, features, _pyproject_merge())
+
+    lint = tomlkit.parse((tmp_path / "pyproject.toml").read_text())
+    own = [spec for spec in lint["dependency-groups"]["lint"] if spec in kept]
+    assert sorted(own) == kept
+    assert "djlint~=1.3.dev0" not in lint["dependency-groups"]["lint"]
+
+
 def test_a_new_docs_project_gets_zensical(tmp_path: Path) -> None:
     """Without a pyproject.toml, docs' template is the last file and still ships."""
     features = ["python", "django", "frontend", "docs"]
@@ -903,13 +927,18 @@ def test_old_gate_script_is_retired() -> None:
 # python to ci, and from node_root to web. Retiring them is the only way to take
 # them from a project without the new feature whose copy is older than devenv's,
 # which delete_disabled_files leaves; update_devenv deletes before it copies, so
-# a project with the feature gets them straight back.
+# a project with the feature gets them straight back. The 0.9.1 entries did not
+# move then: projects without their feature still held copies from before
+# delete_disabled_files existed.
 _MOVED_FILES = {
     "bin/release-tag.sh": ("ci", "0.6.1"),
     "bin/release_info.py": ("ci", "0.6.1"),
     "bin/release_discord.py": ("ci", "0.6.1"),
     ".browserslistrc": ("web", "0.9.0"),
     "cfg/browser-floor.js": ("web", "0.9.0"),
+    "bin/prettier-nginx.sh": ("web", "0.9.1"),
+    "cfg/django.mk": ("django", "0.9.1"),
+    "cfg/frontend.mk": ("frontend", "0.9.1"),
 }
 
 
