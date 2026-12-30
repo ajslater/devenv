@@ -251,6 +251,20 @@ def test_missing_bun_fails_before_touching_the_project(
     assert not any(child.iterdir())
 
 
+def test_node_root_moves_the_browser_floor_to_its_own_file(
+    child: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One update ships the floor and its reader and drops the old key."""
+    old = ["> 1%", "Firefox ESR", "last 2 versions", "not dead", "not op_mini all"]
+    (child / "package.json").write_text(json.dumps({"browserslist": old}))
+
+    _run_update(child, ("common", "node", "node_root"), monkeypatch)
+
+    assert (child / ".browserslistrc").is_file()
+    assert (child / "cfg" / "browser-floor.js").is_file()
+    assert "browserslist" not in json.loads((child / "package.json").read_text())
+
+
 @pytest.mark.parametrize("edited", [False, True], ids=["unchanged", "edited"])
 def test_dropping_node_deletes_the_files_it_shipped(
     child: Path, monkeypatch: pytest.MonkeyPatch, *, edited: bool
@@ -264,7 +278,9 @@ def test_dropping_node_deletes_the_files_it_shipped(
     _run_update(child, FEATURE_SETS["common-only"], monkeypatch)
 
     for gone in (
+        ".browserslistrc",
         "bin/kill-eslint_d.sh",
+        "cfg/browser-floor.js",
         "cfg/eslint.config.base.js",
         "cfg/node_root.mk",
     ):

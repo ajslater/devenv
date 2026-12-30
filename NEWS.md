@@ -1,5 +1,20 @@
 # devenv News
 
+## v0.8.0
+
+### ✨ Added
+
+- `.browserslistrc` sets one browser floor for every project's web code: iOS and
+  Safari 16.6, Chrome 138 and Firefox 140.
+- `browserFloor(files)` in the ESLint base config holds a project's browser code
+  to the floor, `.vue` files included, and `cfg/browser-floor.js` exports it as
+  a Vite build target.
+
+### ♻️ Changed
+
+- The update removes devenv's `browserslist` queries from `package.json`. Remove
+  any of your own, since browserslist refuses a project with both.
+
 ## v0.7.0
 
 ### 💥 Breaking Changes

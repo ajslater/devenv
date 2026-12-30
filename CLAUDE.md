@@ -101,6 +101,15 @@ With `frontend`, the root lint and fix skip `frontend/`
 `fix`, so `frontend/` must run ESLint and Prettier itself. Codex is the only
 frontend project; its `frontend/cfg/codex-frontend.mk` runs them.
 
+`copy/node_root/.browserslistrc` is the one place the browser floor is declared.
+`cfg/browser-floor.js` reads it, for `browserFloor(files)` in
+`cfg/eslint.config.base.js` and for a Vite `build.target`; it imports only
+`node:` built-ins, since a Vite config in `frontend/` loads it. `FLOOR_APIS` in
+the base config pairs each API newer than some supported browser with the `es-x`
+rules that forbid it and the `unicorn` and `regexp` rules whose fixes introduce
+it, and MDN's data decides which side is on. Projects opt in by calling
+`browserFloor()`; devenv has no browser code and does not.
+
 ### Key Directories
 
 - `copy/<feature>/` — files copied to child projects on every update: `bin/`
@@ -173,10 +182,10 @@ off needs none: its unchanged `copy/` files go on their own.
 - `merge/<feature>/<stem>.remove<ext>` — values to drop from what
   `merge/<feature>/<stem><ext>` merges, same format, same key path, such as
   `merge/python/pyproject-template.remove.toml` (`tool.codespell.skip`) and
-  `merge/node_root/package.remove.json` (`prettier.plugins`). An emptied table
-  or object is removed. An empty TOML table drops the whole table at its key
-  path (`tool.pytest.ini_options`). A TOML or YAML scalar swaps the child's
-  equal value for the template's (`build.os` in `.readthedocs.yaml`,
+  `merge/node_root/package.remove.json` (`browserslist`). An emptied table or
+  object is removed. An empty TOML table drops the whole table at its key path
+  (`tool.pytest.ini_options`). A TOML or YAML scalar swaps the child's equal
+  value for the template's (`build.os` in `.readthedocs.yaml`,
   `project.theme.palette.primary` in `zensical.toml`), or drops it where the
   template has none (`mkdocs.configuration`, `tool.codespell.check-hidden`). An
   object under a `package.json` script swaps each command it names for its value
@@ -218,6 +227,8 @@ Broadening a dotfile pattern therefore needs no retirement entry. A file with a
   must change nothing
 - Shell script tests run under both the bash on PATH and `/bin/bash` 3.2
   (`tests/conftest.py`); every `copy/*/bin` script must work on bash 3.2
+- `tests/test_browser_floor.py` lints through `browserFloor()` in a scratch
+  project. When a unicorn or MDN data bump fails it, fix the row in `FLOOR_APIS`
 - `tests/test_eslint_stylistic.py` pins the `@stylistic/*` rules the shipped
   base config leaves on. When a `@stylistic/eslint-plugin` bump fails it, turn
   the new rule off in `devenv/prettier-owns-stylistic` if it fights Prettier, or
