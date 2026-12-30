@@ -438,6 +438,45 @@ def test_merge_keeps_a_drifted_project_s_own_overrides(drifted: dict) -> None:
     ]
 
 
+_MOVED_OVERRIDE = {"files": ["*.conf"], "options": {"parser": "moved"}}
+_MOVED = {
+    "devDependencies": {"moved": "^1.0.0"},
+    "prettier": {"plugins": ["moved"], "overrides": [_MOVED_OVERRIDE]},
+}
+
+
+@pytest.mark.parametrize(
+    ("templates", "kept"),
+    [([{}, _MOVED], True), ([{}], False), ([], False)],
+    ids=["shipped", "not shipped", "single file"],
+)
+def test_retirement_keeps_what_a_template_still_ships(
+    tmp_path: Path, templates: list[dict], *, kept: bool
+) -> None:
+    """
+    What moved to another feature leaves only the projects without it.
+
+    A file merged alone is the project, so its own values protect nothing.
+    """
+    argv: list[str] = []
+    for index, data in enumerate([*templates, {"name": "demo", **_MOVED}]):
+        source = tmp_path / f"{index}.json"
+        source.write_text(json.dumps(data))
+        argv.append(str(source))
+    packages = tmp_path / "packages.txt"
+    packages.write_text("moved\n")
+    values = tmp_path / "values.json"
+    values.write_text(json.dumps({"prettier": _MOVED["prettier"]}))
+    output = tmp_path / "package.json"
+    argv += ["-o", str(output), "--remove", str(packages)]
+    argv += ["--remove-values", str(values)]
+
+    main(argv)
+
+    merged = json.loads(output.read_text())
+    assert merged == {"name": "demo", **(_MOVED if kept else {})}
+
+
 @pytest.mark.parametrize("text", ["", "\n"])
 def test_empty_project_file_merges_as_an_empty_object(
     tmp_path: Path, text: str

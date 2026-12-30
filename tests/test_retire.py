@@ -544,6 +544,24 @@ def test_package_remove_retires_prettier_plugin_sh() -> None:
     assert _SH_PLUGIN in _removed_node_packages()
 
 
+def test_package_remove_values_keeps_what_defaults_still_hold() -> None:
+    """An array value another feature's template ships stays; the rest go."""
+    data = _package(
+        plugins=["moved", _SH_PLUGIN], overrides=[_XSD_OVERRIDE, _SH_OVERRIDE]
+    )
+    retired = {
+        "prettier": {
+            "plugins": ["moved", _SH_PLUGIN],
+            "overrides": [_XSD_OVERRIDE, _SH_OVERRIDE],
+        }
+    }
+    defaults = {"prettier": {"plugins": ["moved"], "overrides": [_XSD_OVERRIDE]}}
+
+    merge_package_json.remove_values(data, retired, defaults)
+
+    assert data["prettier"] == {"plugins": ["moved"], "overrides": [_XSD_OVERRIDE]}
+
+
 def test_package_remove_values_retires_script_step() -> None:
     """A retired command leaves its script's && chain; the other steps stay."""
     data = {"scripts": {"lint": "a && b && c", "fix": "a && c"}}
