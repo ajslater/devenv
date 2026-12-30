@@ -77,7 +77,7 @@ it: `add_features.py` and `update-devenv` stop with a one-line message.
 | `common`    | lint, fix, clean, `update-devenv`, help, ignore files, Makefile and shell script lint and fix |          |
 | `python`    | uv install, lint, typecheck, test, build and publish                                          |          |
 | `node`      | bun install and update, eslint_d                                                              |          |
-| `node_root` | the root `package.json`, eslint and prettier over JS, JSON, Markdown, TOML and YAML           | `node`   |
+| `node_root` | eslint and prettier over JS, JSON, Markdown, TOML and YAML; `package.json`, `.browserslistrc` | `node`   |
 | `docs`      | Zensical build and serve                                                                      | `python` |
 | `frontend`  | install, lint, test and build in `frontend/`                                                  |          |
 | `django`    | djlint, `bin/pm`, collectstatic before the python build                                       | `python` |
@@ -181,6 +181,40 @@ picopt
 
 The script then looks at no other directory, and it reports a listed name that
 is not a devenv project. Projects named on the command line must be on the list.
+
+### The browser floor
+
+`node_root` ships `.browserslistrc`, the oldest browsers a project's web code
+must run on, each with the hardware that sets it. It is the same in every
+project, so change it in devenv, in `copy/node_root/.browserslistrc`. The build,
+the lint and the lint's fixes follow it:
+
+- `eslint-plugin-compat` reads it for every `.js` file.
+- `browserFloor(files)`, from `cfg/eslint.config.base.js`, holds the files a
+  browser runs to it. Newer APIs that `compat` misses, such as
+  `Promise.withResolvers()` or the regex `v` flag, become errors, and the rules
+  whose fixes would introduce them are off until the floor has them. Spread it
+  after the base config:
+
+    ```js
+    import baseConfig, { browserFloor } from "./cfg/eslint.config.base.js";
+
+    export default [
+        ...baseConfig,
+        ...browserFloor(["frontend/src/**/*.{js,vue}"]),
+    ];
+    ```
+
+- `cfg/browser-floor.js` exports it as `BUILD_TARGET` for Vite's `build.target`.
+
+The base config does not call `browserFloor()`, since Node scripts may use newer
+APIs. No rule forbids the newer web APIs `AbortSignal.any()`, `URL.canParse()`,
+`Response.json()` and `Element.getHTML()`. The rules that recommend them are
+off, but a call written by hand passes.
+
+browserslist fails on a project with both `.browserslistrc` and a `browserslist`
+key in `package.json`. The update removes the queries devenv used to put there;
+remove any the project added.
 
 ### Fixing a directory that is not a project
 

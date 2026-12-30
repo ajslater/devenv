@@ -637,6 +637,26 @@ def test_package_remove_retires_remark_leftovers() -> None:
     assert package not in read_lines(remove_packages, parse_version("0.4.2"))
 
 
+def test_package_remove_retires_browserslist() -> None:
+    """
+    .browserslistrc replaces the package.json key, which must go with it.
+
+    browserslist throws when one directory has both. A query the project added
+    itself stays, so that error shows it instead of the update dropping it.
+    """
+    retired = json.loads(_PACKAGE_REMOVE.read_text())
+    old = ["> 1%", "Firefox ESR", "last 2 versions", "not dead", "not op_mini all"]
+    shipped = {"name": "demo", "browserslist": [*old]}
+    customised = {"name": "demo", "browserslist": [*old, "Safari >= 15"]}
+
+    merge_package_json.remove_values(shipped, retired)
+    merge_package_json.remove_values(customised, retired)
+
+    assert shipped == {"name": "demo"}
+    assert customised == {"name": "demo", "browserslist": ["Safari >= 15"]}
+    assert "browserslist" not in json.loads(_PACKAGE_TEMPLATE.read_text())
+
+
 def test_template_ships_no_removed_package() -> None:
     """A template that still listed a retired package would reinstall it."""
     removed_packages = set(_removed_node_packages())
