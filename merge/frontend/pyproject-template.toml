@@ -1,3 +1,23 @@
 [tool.uv.build-backend]
 source-include = ["frontend/**"]
 source-exclude = ["frontend/node_modules"]
+
+# frontend/ runs its own lint and tests, so the root's Python tools skip it.
+[tool.basedpyright]
+exclude = ["frontend"]
+
+[tool.coverage.run]
+omit = ["frontend/*"]
+
+[tool.radon]
+exclude = "frontend/*"
+
+[tool.ruff]
+extend-exclude = ["frontend"]
+
+[tool.ty.src]
+exclude = ["frontend"]
+
+[tool.vulture]
+# vulture fnmatches absolute paths; see the python template.
+exclude = ["*/frontend/*"]

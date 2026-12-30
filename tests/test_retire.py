@@ -28,6 +28,7 @@ import json
 import sys
 from pathlib import Path
 lazy from collections.abc import Sequence
+lazy from typing import Any
 
 import pytest
 import update_devenv
@@ -437,6 +438,75 @@ def test_only_a_django_project_keeps_djlint(
     own = [spec for spec in lint["dependency-groups"]["lint"] if spec in kept]
     assert sorted(own) == kept
     assert "djlint~=1.3.dev0" not in lint["dependency-groups"]["lint"]
+
+
+# Where each of python's tools was told to skip frontend/ until 0.9.2 moved the
+# entries to the frontend feature.
+_FRONTEND_ENTRIES = {
+    ("tool", "basedpyright", "exclude"): "frontend",
+    ("tool", "coverage", "run", "omit"): "frontend/*",
+    ("tool", "radon", "exclude"): "frontend/*",
+    ("tool", "ruff", "extend-exclude"): "frontend",
+    ("tool", "ty", "src", "exclude"): "frontend",
+    ("tool", "uv", "build-backend", "source-exclude"): "frontend/node_modules",
+    ("tool", "uv", "build-backend", "source-include"): "frontend/**",
+    ("tool", "vulture", "exclude"): "*/frontend/*",
+}
+
+
+def _frontend_project() -> dict[str, Any]:
+    """Return a pyproject that holds every frontend entry beside one of its own."""
+    project: dict[str, Any] = {}
+    for key_path, entry in _FRONTEND_ENTRIES.items():
+        table = project
+        for key in key_path[:-1]:
+            table = table.setdefault(key, {})
+        radon = key_path[-2] == "radon"
+        table[key_path[-1]] = f"mine/*,{entry}" if radon else ["mine", entry]
+    return project
+
+
+def _items(doc: Any, key_path: tuple[str, ...]) -> list[str]:
+    """Return the array or comma-delimited string at key_path as a list."""
+    for key in key_path:
+        doc = doc[key]
+    return doc.split(",") if isinstance(doc, str) else list(doc)
+
+
+@pytest.mark.parametrize(
+    "features",
+    [["python"], ["frontend", "python"]],
+    ids=["no-frontend", "frontend"],
+)
+def test_only_a_frontend_project_keeps_the_frontend_entries(
+    tmp_path: Path, features: list[str]
+) -> None:
+    """A project without frontend drops each entry and keeps its own beside it."""
+    kept = "frontend" in features
+    (tmp_path / "pyproject.toml").write_text(tomlkit.dumps(_frontend_project()))
+
+    update_devenv.merge_config(_ROOT, tmp_path, features, _pyproject_merge())
+
+    merged = tomlkit.parse((tmp_path / "pyproject.toml").read_text())
+    for key_path, entry in _FRONTEND_ENTRIES.items():
+        items = _items(merged, key_path)
+        assert (entry in items) is kept, key_path
+        assert items[0].startswith("mine"), key_path
+
+
+def test_python_alone_ships_no_frontend_entry(tmp_path: Path) -> None:
+    """A new python project gets none of them; with frontend it gets them all."""
+    update_devenv.merge_config(_ROOT, tmp_path, ["python"], _pyproject_merge())
+
+    assert "frontend" not in (tmp_path / "pyproject.toml").read_text()
+
+    (tmp_path / "pyproject.toml").unlink()
+    features = ["frontend", "python"]
+    update_devenv.merge_config(_ROOT, tmp_path, features, _pyproject_merge())
+
+    merged = tomlkit.parse((tmp_path / "pyproject.toml").read_text())
+    for key_path, entry in _FRONTEND_ENTRIES.items():
+        assert entry in _items(merged, key_path), key_path
 
 
 def test_a_new_docs_project_gets_zensical(tmp_path: Path) -> None:

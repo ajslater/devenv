@@ -63,6 +63,14 @@ source-include = [
   "ci/**",
   # Misspelled; "mkdocs.yml" is the real file.
   "mkdocks.yml",
+  # Only the frontend feature ships this since 0.9.2: a project with frontend
+  # keeps it, one without drops it.
+  "frontend/**",
+]
+source-exclude = [
+  # Only the frontend feature ships this since 0.9.2: a project with frontend
+  # keeps it, one without drops it.
+  "frontend/node_modules",
 ]
 
 [tool.vulture]
@@ -90,6 +98,9 @@ exclude = [
   "typings/",
   # Misspelled; the real dir is test-results/.
   "test_results/",
+  # Only the frontend feature ships this since 0.9.2: a project with frontend
+  # keeps it, one without drops it.
+  "*/frontend/*",
 ]
 
 [tool.codespell]
@@ -117,8 +128,15 @@ skip = [
 ]
 
 [tool.basedpyright]
-# basedpyright excludes these itself, on top of any exclude list.
-exclude = ["**/.*", "**/__pycache__", "**/node_modules"]
+exclude = [
+  # basedpyright excludes these itself, on top of any exclude list.
+  "**/.*",
+  "**/__pycache__",
+  "**/node_modules",
+  # Only the frontend feature ships this since 0.9.2: a project with frontend
+  # keeps it, one without drops it.
+  "frontend",
+]
 
 [tool.coverage.run]
 omit = [
@@ -128,6 +146,9 @@ omit = [
   # A pattern without "/" matches only a file name, and no source file has
   # this in its name.
   "*__pycache__*",
+  # Only the frontend feature ships this since 0.9.2: a project with frontend
+  # keeps it, one without drops it.
+  "frontend/*",
 ]
 
 [tool.pytest.ini_options]
@@ -141,6 +162,9 @@ exclude = [
   ".*/*",
   # radon reads .py files and python scripts, and __pycache__ holds neither.
   "__pycache__/*",
+  # Only the frontend feature ships this since 0.9.2: a project with frontend
+  # keeps it, one without drops it.
+  "frontend/*",
 ]
 
 [tool.ruff]
@@ -149,6 +173,9 @@ extend-exclude = [
   "dist",
   # ruff reads no file that __pycache__ holds.
   "**/__pycache__",
+  # Only the frontend feature ships this since 0.9.2: a project with frontend
+  # keeps it, one without drops it.
+  "frontend",
 ]
 
 [tool.ruff.lint.per-file-ignores]
@@ -163,4 +190,7 @@ exclude = [
   "dist",
   # ty reads no file that __pycache__ holds.
   "**/__pycache__",
+  # Only the frontend feature ships this since 0.9.2: a project with frontend
+  # keeps it, one without drops it.
+  "frontend",
 ]
