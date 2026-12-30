@@ -7,12 +7,18 @@
     "not op_mini all"
   ],
   "prettier": {
-    "plugins": ["prettier-plugin-sh"],
+    "plugins": ["prettier-plugin-nginx", "prettier-plugin-sh"],
     "overrides": [
       {
         "files": ["**/*Dockerfile"],
         "options": {
           "parser": "sh"
+        }
+      },
+      {
+        "files": ["**/nginx/http.d/**/*.conf"],
+        "options": {
+          "parser": "nginx"
         }
       }
     ]

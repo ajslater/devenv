@@ -1,8 +1,8 @@
 """
-The browser floor that node_root ships, and what follows it.
+The browser floor that web ships, and what follows it.
 
 .browserslistrc declares the oldest browsers web code must run on.
-cfg/browser-floor.js reads it, and browserFloor() in the shipped ESLint base
+cfg/browser-floor.js reads it, and browserFloor() in the shipped ESLint web
 config forbids the APIs that floor lacks and turns off the rules whose fixes
 introduce them. These tests run both as a child project has them.
 """
@@ -15,7 +15,8 @@ from pathlib import Path
 import pytest
 
 _ROOT = Path(__file__).resolve().parent.parent
-_NODE_ROOT = _ROOT / "copy" / "node_root"
+_WEB = _ROOT / "copy" / "web"
+_BASE_CONFIG = _ROOT / "copy" / "node_root" / "cfg" / "eslint.config.base.js"
 _RC = ".browserslistrc"
 _NODE_MODULES = _ROOT / "node_modules"
 _ESLINT = _NODE_MODULES / "eslint" / "bin" / "eslint.js"
@@ -24,9 +25,14 @@ _ERROR = 2
 _OFF = 0
 
 _CONFIG = """\
-import baseConfig, { browserFloor } from "./cfg/eslint.config.base.js";
+import baseConfig from "./cfg/eslint.config.base.js";
+import webConfig, { browserFloor } from "./cfg/eslint.config.web.js";
 
-export default [...baseConfig, ...browserFloor(["src/**/*.{js,vue}"])];
+export default [
+  ...baseConfig,
+  ...webConfig,
+  ...browserFloor(["src/**/*.{js,vue}"]),
+];
 """
 
 # Rules of each kind that the shipped floor leaves on, and ones it turns off.
@@ -85,9 +91,10 @@ pytestmark = pytest.mark.skipif(
 
 @pytest.fixture
 def child(tmp_path: Path) -> Path:
-    """Return a project with node_root's files and a config that uses the floor."""
+    """Return a project with web's files and a config that uses the floor."""
     project = tmp_path / "project"
-    _NODE_ROOT.copy(project)
+    _WEB.copy(project)
+    _BASE_CONFIG.copy(project / "cfg" / _BASE_CONFIG.name)
     (project / "node_modules").symlink_to(_NODE_MODULES)
     (project / "package.json").write_text('{ "type": "module" }\n')
     (project / "eslint.config.js").write_text(_CONFIG)
@@ -188,7 +195,7 @@ def test_raising_the_floor_swaps_the_rules(child: Path) -> None:
 
 def test_a_feature_mdn_lacks_fails_the_config(child: Path) -> None:
     """A misspelled or renamed MDN key must not leave its API unchecked."""
-    config = child / "cfg" / "eslint.config.base.js"
+    config = child / "cfg" / "eslint.config.web.js"
     config.write_text(config.read_text().replace("Promise.try", "Promise.attempt"))
 
     result = _node(child, str(_ESLINT), "--print-config", "src/probe.js")

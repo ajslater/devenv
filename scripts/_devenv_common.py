@@ -36,6 +36,7 @@ FEATURES: Final = MappingProxyType(
         "docs": Feature(requires=("python",)),
         "node": Feature(),
         "node_root": Feature(requires=("node",)),
+        "web": Feature(requires=("node_root",)),
         "common": Feature(default=True),
     }
 )

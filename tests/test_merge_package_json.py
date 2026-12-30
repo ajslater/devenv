@@ -432,7 +432,6 @@ def test_merge_keeps_a_drifted_project_s_own_overrides(drifted: dict) -> None:
     files = [override["files"] for override in drifted["prettier"]["overrides"]]
     assert files == [
         ["**/*.md"],
-        ["**/nginx/http.d/**/*.conf"],
         ["**/*.xsd"],
         ["*.svelte"],
     ]

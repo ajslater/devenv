@@ -32,19 +32,21 @@ def test_starter_makefile_includes_only_common() -> None:
     assert _includes(_INIT_MAKEFILE) == ["include cfg/common.mk", "include cfg/help.mk"]
     assert "# include cfg/python.mk" in _INIT_MAKEFILE
     assert "# include cfg/node_root.mk" in _INIT_MAKEFILE
+    assert "# include cfg/web.mk" in _INIT_MAKEFILE
 
 
 def test_include_inserts_missing_lines_in_order() -> None:
     """A Makefile without a feature's line gets it between its neighbours."""
     makefile = "include cfg/codex.mk\ninclude cfg/python.mk\ninclude cfg/common.mk\n"
 
-    text = include_features(makefile, ["django", "docs", "common"])
+    text = include_features(makefile, ["django", "docs", "web", "common"])
 
     assert _includes(text) == [
         "include cfg/codex.mk",
         "include cfg/django.mk",
         "include cfg/python.mk",
         "include cfg/docs.mk",
+        "include cfg/web.mk",
         "include cfg/common.mk",
         "include cfg/help.mk",
     ]
@@ -93,6 +95,13 @@ def test_node_root_requires_node(project: Path) -> None:
     """node_root's package.json is installed by node's bun install."""
     with pytest.raises(SystemExit, match="'node_root' requires 'node'"):
         add_features.add_features(["node_root"], init=False, convert=False)
+    assert not any(project.iterdir())
+
+
+def test_web_requires_node_root(project: Path) -> None:
+    """Web's ESLint config extends node_root's base config."""
+    with pytest.raises(SystemExit, match="'web' requires 'node_root'"):
+        add_features.add_features(["web", "node"], init=False, convert=False)
     assert not any(project.iterdir())
 
 
