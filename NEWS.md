@@ -1,5 +1,14 @@
 # devenv News
 
+## v0.9.1
+
+### 🐛 Fixed
+
+- The update drops the `djlint` that older boilerplate left in the `lint` group
+  of projects without `django`.
+- The update removes old copies of `bin/prettier-nginx.sh`, `cfg/django.mk` and
+  `cfg/frontend.mk` from projects without their feature.
+
 ## v0.9.0
 
 ### 💥 Breaking Changes

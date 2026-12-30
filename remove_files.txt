@@ -57,3 +57,11 @@ bin/release_discord.py
 # web project.
 .browserslistrc
 cfg/browser-floor.js
+
+# since 0.9.1
+# Copies older than devenv's, which the update leaves in a project without
+# their feature (web, django, frontend). update-devenv copies them straight
+# back into a project with it.
+bin/prettier-nginx.sh
+cfg/django.mk
+cfg/frontend.mk
