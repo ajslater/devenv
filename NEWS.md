@@ -7,10 +7,11 @@
 > [!WARNING]
 >
 > - Browser lint, the browser floor and nginx formatting moved from `node_root`
->   to a new `web` feature. A project with web code must add
->   `include cfg/web.mk` after `cfg/node_root.mk` and spread `webConfig` from
->   `cfg/eslint.config.web.js` after the base config. Without `web`, the update
->   removes `.browserslistrc`, `cfg/browser-floor.js` and six node packages.
+>   to a new `web` feature. In a project with web code, run
+>   `uv run ../devenv/scripts/add_features.py web` before updating, and spread
+>   `webConfig` from `cfg/eslint.config.web.js` after the base config. Without
+>   `web`, the update removes `.browserslistrc`, `cfg/browser-floor.js` and six
+>   node packages.
 > - Import `browserFloor` from `cfg/eslint.config.web.js`.
 > - `JS_PRESETS` and the base config no longer have the `compat` and
 >   `no-unsanitized` rules, the browser's globals or HTML files. Add

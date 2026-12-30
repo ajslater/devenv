@@ -37,9 +37,10 @@ needs `python`):
 ../devenv/scripts/init-project.sh python node node_root
 ```
 
-sets up a Python project with root-level Node linting. With no features listed
-it sets up a shell project with no Python and no node toolchain. With
-`--no-defaults` it gets only the features listed, which must include `common`.
+sets up a Python project with root-level Node linting. Add `web` if it has code
+that a browser runs. With no features listed it sets up a shell project with no
+Python and no node toolchain. With `--no-defaults` it gets only the features
+listed, which must include `common`.
 
 ### Converting a project that used my old boilerplate scripts
 
@@ -72,18 +73,19 @@ Each feature is a `DEVENV_<FEATURE>` flag, set by including `cfg/<feature>.mk`
 in the project `Makefile`. A feature that needs another refuses to run without
 it: `add_features.py` and `update-devenv` stop with a one-line message.
 
-| Feature     | Adds                                                                                          | Requires |
-| ----------- | --------------------------------------------------------------------------------------------- | -------- |
-| `common`    | lint, fix, clean, `update-devenv`, help, ignore files, Makefile and shell script lint and fix |          |
-| `python`    | uv install, lint, typecheck, test, build and publish                                          |          |
-| `node`      | bun install and update, eslint_d                                                              |          |
-| `node_root` | eslint and prettier over JS, JSON, Markdown, TOML and YAML; `package.json`, `.browserslistrc` | `node`   |
-| `docs`      | Zensical build and serve                                                                      | `python` |
-| `frontend`  | install, lint, test and build in `frontend/`                                                  |          |
-| `django`    | djlint, `bin/pm`, collectstatic before the python build                                       | `python` |
-| `docker`    | hadolint and dockerfmt over every Dockerfile                                                  |          |
-| `ci`        | the GitHub Actions building blocks and release scripts below                                  | `python` |
-| `gha_std`   | the standard `ci.yml` that uses them                                                          | `ci`     |
+| Feature     | Adds                                                                                          | Requires    |
+| ----------- | --------------------------------------------------------------------------------------------- | ----------- |
+| `common`    | lint, fix, clean, `update-devenv`, help, ignore files, Makefile and shell script lint and fix |             |
+| `python`    | uv install, lint, typecheck, test, build and publish                                          |             |
+| `node`      | bun install and update, eslint_d                                                              |             |
+| `node_root` | eslint and prettier over JS, JSON, Markdown, TOML and YAML; `package.json`                    | `node`      |
+| `web`       | browser lint for JS and HTML, `.browserslistrc`, nginx formatting                             | `node_root` |
+| `docs`      | Zensical build and serve                                                                      | `python`    |
+| `frontend`  | install, lint, test and build in `frontend/`                                                  |             |
+| `django`    | djlint, `bin/pm`, collectstatic before the python build                                       | `python`    |
+| `docker`    | hadolint and dockerfmt over every Dockerfile                                                  |             |
+| `ci`        | the GitHub Actions building blocks and release scripts below                                  | `python`    |
+| `gha_std`   | the standard `ci.yml` that uses them                                                          | `ci`        |
 
 The order of the includes matters, and `add_features.py` keeps it: `OVERRIDE_*`
 is read when `python.mk` is parsed, and `::` recipes run in include order, so
@@ -182,32 +184,47 @@ picopt
 The script then looks at no other directory, and it reports a listed name that
 is not a devenv project. Projects named on the command line must be on the list.
 
+### Web code
+
+`web` is for projects with code that a browser runs. The base config lints
+JavaScript as Node code; `webConfig`, from `cfg/eslint.config.web.js`, adds the
+browser's globals, `eslint-plugin-compat`, `eslint-plugin-no-unsanitized` and
+the scripts in HTML files. Spread it after the base config in
+`eslint.config.js`:
+
+```js
+import baseConfig from "./cfg/eslint.config.base.js";
+import webConfig, { browserFloor } from "./cfg/eslint.config.web.js";
+
+export default [
+    ...baseConfig,
+    ...webConfig,
+    ...browserFloor(["src/**/*.{js,vue}"]),
+];
+```
+
+A project that extends `JS_PRESETS` onto TypeScript or Vue files adds
+`WEB_JS_PRESETS` beside it.
+
+`web` also formats `nginx/http.d/` configs, with `prettier-plugin-nginx` and
+`bin/prettier-nginx.sh`.
+
 ### The browser floor
 
-`node_root` ships `.browserslistrc`, the oldest browsers a project's web code
-must run on, each with the hardware that sets it. It is the same in every
-project, so change it in devenv, in `copy/node_root/.browserslistrc`. The build,
-the lint and the lint's fixes follow it:
+`web` ships `.browserslistrc`, the oldest browsers a project's web code must run
+on, each with the hardware that sets it. It is the same in every project, so
+change it in devenv, in `copy/web/.browserslistrc`. The build, the lint and the
+lint's fixes follow it:
 
 - `eslint-plugin-compat` reads it for every `.js` file.
-- `browserFloor(files)`, from `cfg/eslint.config.base.js`, holds the files a
+- `browserFloor(files)`, from `cfg/eslint.config.web.js`, holds the files a
   browser runs to it. Newer APIs that `compat` misses, such as
   `Promise.withResolvers()` or the regex `v` flag, become errors, and the rules
   whose fixes would introduce them are off until the floor has them. Spread it
-  after the base config:
-
-    ```js
-    import baseConfig, { browserFloor } from "./cfg/eslint.config.base.js";
-
-    export default [
-        ...baseConfig,
-        ...browserFloor(["frontend/src/**/*.{js,vue}"]),
-    ];
-    ```
-
+  last, as above.
 - `cfg/browser-floor.js` exports it as `BUILD_TARGET` for Vite's `build.target`.
 
-The base config does not call `browserFloor()`, since Node scripts may use newer
+`webConfig` does not call `browserFloor()`, since Node scripts may use newer
 APIs. No rule forbids the newer web APIs `AbortSignal.any()`, `URL.canParse()`,
 `Response.json()` and `Element.getHTML()`. The rules that recommend them are
 off, but a call written by hand passes.
@@ -391,10 +408,11 @@ entry. `make update-devenv` then removes it from each project:
   removed. An empty TOML table drops the whole table at its key path. A TOML or
   YAML scalar swaps a project's equal value for the template's current one, or
   drops it when the template has none, and an object under a `package.json`
-  script swaps each command it names for its value in place. A retired TOML
-  array item stays where an enabled feature's template still ships it, so a
-  value that moved to another feature leaves only the projects without it.
-  Examples: `merge/python/pyproject-template.remove.toml`,
+  script swaps each command it names for its value in place. A retired TOML or
+  `package.json` array item stays where an enabled feature's template still
+  ships it, so a value that moved to another feature leaves only the projects
+  without it. So does a package in `remove_node_packages.txt`. Examples:
+  `merge/python/pyproject-template.remove.toml`,
   `merge/node_root/package.remove.json`, `merge/frontend/package.remove.json`,
   `merge/docs/zensical.remove.toml` and `merge/docs/.readthedocs.remove.yaml`.
 

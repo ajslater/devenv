@@ -12,8 +12,8 @@ parent configs into child projects via feature-flag-driven scripts, and can be
 re-run at any time (`make update-devenv`). README.md documents it for users.
 
 This repo dogfoods its own configuration system: its root Makefile enables the
-`common`, `python`, `node` and `node_root` features with `DEVENV_SRC` set to
-itself.
+`common`, `python`, `node`, `node_root` and `web` features with `DEVENV_SRC` set
+to itself.
 
 ## Edit Sources, Not Outputs
 
@@ -79,18 +79,19 @@ Child project Makefiles include `cfg/<feature>.mk`, which sets and exports
 projects get it, and the canonical include order. Update and `add_features.py`
 refuse an unknown feature or an unmet requirement.
 
-| Feature     | Config             | Purpose                                                                                                  | Requires |
-| ----------- | ------------------ | -------------------------------------------------------------------------------------------------------- | -------- |
-| `common`    | `cfg/common.mk`    | lint/fix/clean/update-devenv targets, help; Makefile and shell lint                                      |          |
-| `python`    | `cfg/python.mk`    | Python install/lint/test/build/publish targets                                                           |          |
-| `node`      | `cfg/node.mk`      | Node install/update targets                                                                              |          |
-| `node_root` | `cfg/node_root.mk` | Root-level Node package.json, eslint and prettier lint/fix                                               | `node`   |
-| `docs`      | `cfg/docs.mk`      | Zensical build/serve targets                                                                             | `python` |
-| `frontend`  | `cfg/frontend.mk`  | `frontend/` install/lint/test/build                                                                      |          |
-| `django`    | `cfg/django.mk`    | djlint, collectstatic before the build                                                                   | `python` |
-| `docker`    | `cfg/docker.mk`    | Dockerfile lint/fix                                                                                      |          |
-| `ci`        | `cfg/ci.mk`        | Reusable GitHub Actions workflows (check, Docker, release), actions, release scripts, `[tool.devenv.ci]` | `python` |
-| `gha_std`   | `cfg/gha_std.mk`   | The one standard `ci.yml` composing them, which every `ci` project runs                                  | `ci`     |
+| Feature     | Config             | Purpose                                                                                                  | Requires    |
+| ----------- | ------------------ | -------------------------------------------------------------------------------------------------------- | ----------- |
+| `common`    | `cfg/common.mk`    | lint/fix/clean/update-devenv targets, help; Makefile and shell lint                                      |             |
+| `python`    | `cfg/python.mk`    | Python install/lint/test/build/publish targets                                                           |             |
+| `node`      | `cfg/node.mk`      | Node install/update targets                                                                              |             |
+| `node_root` | `cfg/node_root.mk` | Root-level Node package.json, eslint and prettier lint/fix                                               | `node`      |
+| `web`       | `cfg/web.mk`       | Browser lint for JS and HTML, the browser floor, nginx formatting                                        | `node_root` |
+| `docs`      | `cfg/docs.mk`      | Zensical build/serve targets                                                                             | `python`    |
+| `frontend`  | `cfg/frontend.mk`  | `frontend/` install/lint/test/build                                                                      |             |
+| `django`    | `cfg/django.mk`    | djlint, collectstatic before the build                                                                   | `python`    |
+| `docker`    | `cfg/docker.mk`    | Dockerfile lint/fix                                                                                      |             |
+| `ci`        | `cfg/ci.mk`        | Reusable GitHub Actions workflows (check, Docker, release), actions, release scripts, `[tool.devenv.ci]` | `python`    |
+| `gha_std`   | `cfg/gha_std.mk`   | The one standard `ci.yml` composing them, which every `ci` project runs                                  | `ci`        |
 
 A child's `cfg/<project>.mk` that devenv does not ship (codex's `cfg/codex.mk`)
 is project-owned; put project-specific targets there, never in a feature `.mk`.
@@ -101,14 +102,20 @@ With `frontend`, the root lint and fix skip `frontend/`
 `fix`, so `frontend/` must run ESLint and Prettier itself. Codex is the only
 frontend project; its `frontend/cfg/codex-frontend.mk` runs them.
 
-`copy/node_root/.browserslistrc` is the one place the browser floor is declared.
+`copy/web/.browserslistrc` is the one place the browser floor is declared.
 `cfg/browser-floor.js` reads it, for `browserFloor(files)` in
-`cfg/eslint.config.base.js` and for a Vite `build.target`; it imports only
+`cfg/eslint.config.web.js` and for a Vite `build.target`; it imports only
 `node:` built-ins, since a Vite config in `frontend/` loads it. `FLOOR_APIS` in
-the base config pairs each API newer than some supported browser with the `es-x`
+the web config pairs each API newer than some supported browser with the `es-x`
 rules that forbid it and the `unicorn` and `regexp` rules whose fixes introduce
 it, and MDN's data decides which side is on. Projects opt in by calling
-`browserFloor()`; devenv has no browser code and does not.
+`browserFloor()`.
+
+Browser-only lint is split from `node_root` by plugin, not by rule: a plugin
+that only browser or web-server code needs goes in `web`, and one with some DOM
+rules stays in `node_root`, where they are inert. devenv has no browser code: it
+enables `web` so that its root and `node_modules` hold what the tests need, and
+its `eslint.config.js` uses the base config alone.
 
 ### Key Directories
 
@@ -193,7 +200,9 @@ off needs none: its unchanged `copy/` files go on their own.
   (`merge/frontend/package.remove.json`). A retired TOML array item that an
   enabled feature's template still ships stays, so python's remove file can
   retire what moved to another feature: `zensical~=0.1` leaves the docs group of
-  projects without `docs`. These files are not stamped: they apply on every
+  projects without `docs`. The same goes for a `package.json` array item and for
+  a package in `remove_node_packages.txt`: the nginx plugin leaves only the
+  projects without `web`. These files are not stamped: they apply on every
   update.
 
 The three `.txt` lists skip blank and `#` lines, and `# since X.Y.Z` marks the
