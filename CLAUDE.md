@@ -87,7 +87,7 @@ refuse an unknown feature or an unmet requirement.
 | `node_root` | `cfg/node_root.mk` | Root-level Node package.json, eslint and prettier lint/fix                                               | `node`      |
 | `web`       | `cfg/web.mk`       | Browser lint for JS and HTML, the browser floor, nginx formatting                                        | `node_root` |
 | `docs`      | `cfg/docs.mk`      | Zensical build/serve targets                                                                             |             |
-| `frontend`  | `cfg/frontend.mk`  | Runs the scripts of `frontend/package.json`: build, test, clean, dev                                     | `web`       |
+| `frontend`  | `cfg/frontend.mk`  | Runs the scripts of `frontend/package.json`: build, test, clean, dev; ESLint for TypeScript              | `web`       |
 | `vue`       | `cfg/vue.mk`       | ESLint for Vue single-file components; the core Vue packages in `frontend/`                              | `frontend`  |
 | `django`    | `cfg/django.mk`    | djlint, collectstatic before the build                                                                   | `python`    |
 | `docker`    | `cfg/docker.mk`    | Dockerfile lint/fix                                                                                      |             |
@@ -102,9 +102,8 @@ With `frontend`, `frontend/` is a node project without a Makefile.
 `build` and `test:ci` are required, `clean` and `dev` optional. The root lint
 and fix cover `frontend/` with the root's ESLint config and packages;
 `lint-frontend` and `fix-frontend` are the same run on `frontend/` alone and are
-not hooked into `lint::` and `fix::`. `merge/frontend/package.json` is an empty
-object, there only so that its `package.remove.json` is read, which takes the
-`--ignore-pattern frontend/` of 0.10.0 and older out of the root scripts.
+not hooked into `lint::` and `fix::`. `merge/frontend/package.remove.json` takes
+the `--ignore-pattern frontend/` of 0.10.0 and older out of the root scripts.
 `merge/frontend/pyproject-template.toml` excludes `frontend/` from the root's
 Python tools and ships it in the sdist; the python template has no `frontend`
 entry.
@@ -126,15 +125,29 @@ rules that forbid it and the `unicorn` and `regexp` rules whose fixes introduce
 it, and MDN's data decides which side is on. Projects opt in by calling
 `browserFloor()`.
 
+`cfg/eslint.config.frontend.js` lints `.ts` files: `TS_PRESETS` is
+typescript-eslint's `recommended`, which needs no type information, and the
+`import-x` rules that `tsc` replaces, turned off. `merge/frontend/package.json`
+ships `typescript-eslint` alone. Its peer range is what keeps the root's
+TypeScript below 6.1 while `frontend/` runs 7, so never ship a `typescript`
+dependency or override: in a bun workspace a root override reaches `frontend/`.
+
 `VUE_PRESETS` in `cfg/eslint.config.vue.js` holds only the two Vue plugins and
-the rules that clash with Vue code, turned off, so a project can put its
-typescript-eslint presets between `JS_PRESETS` and it. `vueConfig` extends
-`JS_PRESETS`, `WEB_JS_PRESETS` and `VUE_PRESETS` onto `.vue` files and applies
-those rule-offs to `frontend/**`. `merge/vue/package.json` puts the plugins in
-the root `package.json`, and `merge/vue/frontend/package.json` puts the packages
-every Vue frontend shares in `frontend/package.json`, through a `ConfigMerge` of
-its own. devenv has no `frontend/` and cannot enable `vue`, so it holds the same
-plugins as its own devDependencies for `tests/test_eslint_vue.py`.
+the rules that clash with Vue code, turned off. They go after `TS_PRESETS`,
+whose parser would otherwise win on `.vue` files. `vueConfig` includes
+`frontendConfig` and hands a component's script to a parser by its `lang`. Rules
+go by file name, so a JavaScript component and a TypeScript one get the same:
+`TS_SYNTAX_ONLY`, the recommended rules that report nothing in JavaScript. The
+rest, listed in `READS_JAVASCRIPT`, come with `typescriptComponents(files)`.
+When a typescript-eslint bump adds a rule to `recommended` that also reports
+JavaScript, add it there. `vueConfig` extends `JS_PRESETS`, `WEB_JS_PRESETS` and
+`VUE_PRESETS` onto `.vue` files and applies those rule-offs to `frontend/**`.
+`merge/vue/package.json` puts the plugins in the root `package.json`, and
+`merge/vue/frontend/package.json` puts the packages every Vue frontend shares in
+`frontend/package.json`, through a `ConfigMerge` of its own. devenv has no
+`frontend/` and cannot enable `frontend` or `vue`, so it holds the same packages
+as its own devDependencies for `tests/test_eslint_frontend.py` and
+`tests/test_eslint_vue.py`.
 
 Browser-only lint is split from `node_root` by plugin, not by rule: a plugin
 that only browser or web-server code needs goes in `web`, and one with some DOM

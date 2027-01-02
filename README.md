@@ -81,7 +81,7 @@ it: `add_features.py` and `update-devenv` stop with a one-line message.
 | `node_root` | eslint and prettier over JS, JSON, Markdown, TOML and YAML; `package.json`                    | `node`      |
 | `web`       | browser lint for JS and HTML, `.browserslistrc`, nginx formatting                             | `node_root` |
 | `docs`      | Zensical build and serve                                                                      |             |
-| `frontend`  | install, update, test, build and dev server for the node project in `frontend/`               | `web`       |
+| `frontend`  | install, update, test, build and dev server for `frontend/`; ESLint for TypeScript            | `web`       |
 | `vue`       | ESLint for Vue single-file components; the core Vue packages in `frontend/`                   | `frontend`  |
 | `django`    | djlint, `bin/pm`, collectstatic before the python build                                       | `python`    |
 | `docker`    | hadolint and dockerfmt over every Dockerfile                                                  |             |
@@ -225,11 +225,47 @@ export default [
 ];
 ```
 
-A project that extends `JS_PRESETS` onto TypeScript or Vue files adds
-`WEB_JS_PRESETS` beside it.
+A project that extends `JS_PRESETS` onto files of another kind adds
+`WEB_JS_PRESETS` beside it. For TypeScript and Vue the next two features do.
 
 `web` also formats `nginx/http.d/` configs, with `prettier-plugin-nginx` and
 `bin/prettier-nginx.sh`.
+
+### TypeScript
+
+`frontend` lints TypeScript. Spread `frontendConfig`, from
+`cfg/eslint.config.frontend.js`, after `webConfig` and before `browserFloor()`.
+A project with the `vue` feature skips this: `vueConfig` includes it.
+
+```js
+import baseConfig from "./cfg/eslint.config.base.js";
+import frontendConfig from "./cfg/eslint.config.frontend.js";
+import webConfig, { browserFloor } from "./cfg/eslint.config.web.js";
+
+export default [
+    ...baseConfig,
+    ...webConfig,
+    ...frontendConfig,
+    ...browserFloor(["frontend/src/**/*.{js,ts}"]),
+];
+```
+
+`.ts` files get the presets a browser's `.js` files get and typescript-eslint's
+`recommended`. The rules that `tsc` makes redundant are off: `no-undef`, others
+of ESLint's own, and the `import-x` rules that resolve imports. `.js` files are
+linted as before, so a frontend can move to TypeScript one file at a time.
+Comments are allowed in `tsconfig*.json`.
+
+Rules that need type information are left out. They build a TypeScript program,
+which eslint_d would hold in its daemon, and with TypeScript 7.1 they report the
+wrong positions in `.vue` files
+([typescript-eslint#13375](https://github.com/typescript-eslint/typescript-eslint/issues/13375)).
+
+The update adds `typescript-eslint` to the root `package.json`, and bun installs
+a TypeScript it accepts beside it, today 6.0. That one is for ESLint only.
+`frontend/package.json` declares the TypeScript that `tsc` runs, which may be
+newer. Put neither a `typescript` dependency nor an `overrides` entry for it in
+the root `package.json`.
 
 ### Vue
 
@@ -245,7 +281,7 @@ export default [
     ...baseConfig,
     ...webConfig,
     ...vueConfig,
-    ...browserFloor(["frontend/src/**/*.{js,vue}"]),
+    ...browserFloor(["frontend/src/**/*.{js,ts,vue}"]),
 ];
 ```
 
@@ -256,7 +292,28 @@ code: `perfectionist/sort-objects`, `unicorn/name-replacements` and
 `unicorn/no-this-outside-of-class`. In `.vue` files it also turns off
 `unicorn/no-top-level-assignment-in-function` and
 `unicorn/prefer-top-level-await`, which read `<script setup>` as the top of a
-module.
+module. `.ts` files in `frontend/` get Vue's rules too.
+
+A component is parsed by its `lang`: `<script lang="ts">` as TypeScript, a plain
+`<script>` as JavaScript. ESLint picks rules by file name, though, and cannot
+tell the two apart. So `vueConfig` gives every component only the
+typescript-eslint rules that report TypeScript syntax, which change nothing in
+JavaScript, and leaves `no-undef`, `no-unused-vars` and the `import-x` rules on.
+On a TypeScript component `no-unused-vars` is then sometimes wrong: it reports
+the parameter names in a function type. `typescriptComponents(files)` lints
+components as `.ts` files are. Spread it after `vueConfig`, with the globs of
+the converted components, or with no argument when all of them are:
+
+```js
+import vueConfig, { typescriptComponents } from "./cfg/eslint.config.vue.js";
+
+export default [
+    ...baseConfig,
+    ...webConfig,
+    ...vueConfig,
+    ...typescriptComponents(["frontend/src/components/admin/**/*.vue"]),
+];
+```
 
 The update merges node packages into both of the project's `package.json` files:
 
@@ -266,15 +323,10 @@ The update merges node packages into both of the project's `package.json` files:
   the project's with a higher floor stays. The project adds the rest, such as
   pinia or vue-router, itself.
 
-File name case, `unicorn/no-null`, import aliases and TypeScript are the
-project's to set in its own `eslint.config.js`. For TypeScript, wrap the array
-in ESLint's `defineConfig()` and add a block after `vueConfig` for
-`["**/*.ts", ...VUE_FILES]`. It extends, in this order, `JS_PRESETS`,
-`WEB_JS_PRESETS`, typescript-eslint's presets and `VUE_PRESETS`, so that Vue's
-parser wins on `.vue` files and hands scripts to the
-`languageOptions.parserOptions.parser` the block sets. End the array with
-`...PRETTIER_LAST` from the base config, which turns the layout rules off again.
-`VUE_FILES` and `VUE_PRESETS` are named exports of `cfg/eslint.config.vue.js`.
+File name case, `unicorn/no-null`, the import alias and its resolver, and style
+rules are the project's to set in its own `eslint.config.js`. Options it sets on
+`no-unused-vars` go on `@typescript-eslint/no-unused-vars` too, which replaces
+it in TypeScript.
 
 ### The browser floor
 

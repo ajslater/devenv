@@ -1,5 +1,18 @@
 # devenv News
 
+## v0.14.0
+
+### ✨ Added
+
+- The `frontend` feature lints TypeScript with typescript-eslint's recommended
+  rules. With `vue` there is nothing to add to `eslint.config.js`; without it,
+  spread `frontendConfig` from `cfg/eslint.config.frontend.js` after
+  `webConfig`.
+- The `vue` preset lints `<script lang="ts">` components as TypeScript, beside
+  JavaScript ones. Spread `typescriptComponents()` from
+  `cfg/eslint.config.vue.js` once they are all TypeScript, or give it the globs
+  of those that are.
+
 ## v0.13.1
 
 ### ✨ Added
