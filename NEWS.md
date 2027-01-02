@@ -9,6 +9,8 @@
   `uv run ../devenv/scripts/add_features.py vue`, then `make update-devenv`, and
   spread `vueConfig` from `cfg/eslint.config.vue.js` after `webConfig` in
   `eslint.config.js`, in place of any Vue setup of your own.
+- The `django` feature adds `django-types` to the `lint` dependency group and
+  `pytest-django` to the `test` group.
 
 ### ♻️ Changed
 

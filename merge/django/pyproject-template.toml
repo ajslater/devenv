@@ -1,2 +1,3 @@
 [dependency-groups]
-lint = ["djlint~=1.39"]
+lint = ["django-types~=0.25", "djlint~=1.39"]
+test = ["pytest-django~=4.14"]

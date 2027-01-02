@@ -444,8 +444,8 @@ The sources are:
 - `merge/<feature>/` Configs merged into projects: ignore and rc dotfiles,
   `package.json`, `pyproject-template.toml`, `pyproject-docs.toml`,
   `zensical.toml`, `.readthedocs.yaml` and `compose.yaml`. Any enabled feature
-  may add to a file another feature owns; django adds djlint to
-  `pyproject.toml`.
+  may add to a file another feature owns; django adds djlint, django-types and
+  pytest-django to `pyproject.toml`.
 - `init/<feature>/` Starter files copied once into new projects. A file named
   like `eslint.config.init.js` is installed as `eslint.config.js`.
 - `scripts/` The update, init and merge machinery.
