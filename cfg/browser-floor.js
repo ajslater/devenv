@@ -1,15 +1,20 @@
-// @ts-check
 // The one reader of the browser floor in .browserslistrc. browserFloor() in
 // eslint.config.web.js and a Vite config's build.target both follow it. It
 // imports only node: built-ins, so a Vite config in frontend/ can load it
 // without the root's node_modules.
+//
+// No @ts-check line, unlike the ESLint configs: a frontend's own tsc reads this
+// file through its Vite config, and may not find the types named below.
 import { readFileSync } from "node:fs";
 
 /** @import { BrowserName, SimpleSupportStatement, SupportBlock } from "@mdn/browser-compat-data" */
 
+/** @typedef {{ mdn: BrowserName, vite: string }} Engine */
+
 /**
-@typedef {{ mdn: BrowserName, vite: string }} Engine
-@typedef {Partial<Record<BrowserName, string>>} Floor Versions by MDN browser id.
+Versions by MDN browser id. In a comment of its own: after Engine's, in one
+comment, TypeScript 7 does not see it.
+@typedef {Partial<Record<BrowserName, string>>} Floor
 */
 
 /**

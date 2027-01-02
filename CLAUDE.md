@@ -169,15 +169,20 @@ enables `web` so that its root and `node_modules` hold what the tests need, and
 its `eslint.config.js` uses the base config alone.
 
 The `.js` files stay JavaScript: projects import them by name, and most have no
-TypeScript. Each starts with `// @ts-check` and has JSDoc types, and
-`make typecheck-js`, part of devenv's own `make lint`, checks them in strict
-mode. `rootDirs` in `tsconfig.json` makes tsc read every `copy/<feature>` and
-`init/node_root` as the root of one project, so that `./eslint.config.base.js`
-resolves from another feature's `cfg/`: add a new feature with `.js` files
-there. `types/` declares the plugins that ship no types. `tsconfig.json`,
-`types/`, `typescript` and `@types/node` are devenv's alone; never put them in
-`copy/` or `merge/`. Give a value a type with a comment or a cast, never by
-changing what runs.
+TypeScript. Each has JSDoc types, and `make typecheck-js`, part of devenv's own
+`make lint`, checks them in strict mode with TypeScript 7, which is what a
+frontend compiles with. It is installed as `typescript-7`; `typescript` stays at
+6 because ESLint's plugins load its JavaScript API, which 7 lacks, and ESLint
+crashes without it. The ESLint configs start with `// @ts-check` for editors.
+`browser-floor.js` must not: a frontend's own tsc reads it through its Vite
+config, with `allowJs` and sometimes without the root's `node_modules`, and
+would report what it cannot resolve. `rootDirs` in `tsconfig.json` makes tsc
+read every `copy/<feature>` and `init/node_root` as the root of one project, so
+that `./eslint.config.base.js` resolves from another feature's `cfg/`: add a new
+feature with `.js` files there. `types/` declares the plugins that ship no
+types. `tsconfig.json`, `types/`, `typescript`, `typescript-7` and `@types/node`
+are devenv's alone; never put them in `copy/` or `merge/`. Give a value a type
+with a comment or a cast, never by changing what runs.
 
 ### Key Directories
 
