@@ -195,7 +195,9 @@ def test_a_schema_the_generator_rejects_fails(project: _Project) -> None:
 @pytest.mark.parametrize(
     ("command", "messages"),
     [
-        ("ls no-such-file", ["no-such-file: No such file", "`ls no-such-file` failed"]),
+        # The command says what is wrong itself: a system tool's wording
+        # differs between macOS and Linux.
+        ("sh -c 'echo no schema >&2; exit 3'", ["no schema\n", "failed with status 3"]),
         ("bin/no-such-script", ["cannot run bin/no-such-script: No such file"]),
     ],
     ids=["fails", "missing"],
