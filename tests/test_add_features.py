@@ -33,6 +33,7 @@ def test_starter_makefile_includes_only_common() -> None:
     assert "# include cfg/python.mk" in _INIT_MAKEFILE
     assert "# include cfg/node_root.mk" in _INIT_MAKEFILE
     assert "# include cfg/web.mk" in _INIT_MAKEFILE
+    assert "# include cfg/vue.mk" in _INIT_MAKEFILE
 
 
 def test_include_inserts_missing_lines_in_order() -> None:
@@ -102,6 +103,15 @@ def test_web_requires_node_root(project: Path) -> None:
     """Web's ESLint config extends node_root's base config."""
     with pytest.raises(SystemExit, match="'web' requires 'node_root'"):
         add_features.add_features(["web", "node"], init=False, convert=False)
+    assert not any(project.iterdir())
+
+
+def test_vue_requires_frontend(project: Path) -> None:
+    """Vue's ESLint config is for the components in frontend/."""
+    with pytest.raises(SystemExit, match="'vue' requires 'frontend'"):
+        add_features.add_features(
+            ["vue", "web", "node", "node_root"], init=False, convert=False
+        )
     assert not any(project.iterdir())
 
 

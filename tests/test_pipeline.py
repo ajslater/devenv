@@ -25,6 +25,7 @@ FEATURE_SETS = {
     "defaults": ("common", "node", "node_root", "python"),
     "web": ("common", "node", "node_root", "web"),
     "frontend": ("common", "frontend", "node", "node_root", "web"),
+    "vue": ("common", "frontend", "node", "node_root", "vue", "web"),
     "no-python": ("common", "docker", "node", "node_root"),
     "no-node-root": ("common", "node"),
     "common-only": ("common",),
@@ -480,6 +481,27 @@ def test_the_root_lint_takes_over_frontend(
     assert "frontend" not in ignored
     assert "frontend/public" in ignored
     assert _snapshot(child) == first
+
+
+def test_vue_ships_its_config_and_goes_with_it(
+    child: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its plugins go into the root package.json, whose ESLint config loads them."""
+    files = ("cfg/eslint.config.vue.js", "cfg/vue.mk")
+    template = json.loads((_ROOT / "merge" / "vue" / "package.json").read_text())
+
+    _run_update(child, FEATURE_SETS["vue"], monkeypatch)
+
+    assert all((child / name).is_file() for name in files)
+    package = json.loads((child / "package.json").read_text())
+    assert template["devDependencies"].keys() <= package["devDependencies"].keys()
+    # An empty frontend template must not stop vue's from merging.
+    assert package["scripts"]["lint"] == "eslint_d --cache . && prettier --check ."
+
+    _run_update(child, FEATURE_SETS["frontend"], monkeypatch)
+
+    assert not [name for name in files if (child / name).exists()]
+    assert (child / "cfg" / "frontend.mk").is_file()
 
 
 @pytest.mark.parametrize("edited", [False, True], ids=["unchanged", "edited"])

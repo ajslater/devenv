@@ -88,6 +88,7 @@ refuse an unknown feature or an unmet requirement.
 | `web`       | `cfg/web.mk`       | Browser lint for JS and HTML, the browser floor, nginx formatting                                        | `node_root` |
 | `docs`      | `cfg/docs.mk`      | Zensical build/serve targets                                                                             |             |
 | `frontend`  | `cfg/frontend.mk`  | Runs the scripts of `frontend/package.json`: build, test, clean, dev                                     | `web`       |
+| `vue`       | `cfg/vue.mk`       | ESLint for Vue single-file components                                                                    | `frontend`  |
 | `django`    | `cfg/django.mk`    | djlint, collectstatic before the build                                                                   | `python`    |
 | `docker`    | `cfg/docker.mk`    | Dockerfile lint/fix                                                                                      |             |
 | `ci`        | `cfg/ci.mk`        | Reusable GitHub Actions workflows (check, Docker, release), actions, release scripts, `[tool.devenv.ci]` | `python`    |
@@ -122,6 +123,15 @@ the web config pairs each API newer than some supported browser with the `es-x`
 rules that forbid it and the `unicorn` and `regexp` rules whose fixes introduce
 it, and MDN's data decides which side is on. Projects opt in by calling
 `browserFloor()`.
+
+`cfg/eslint.config.vue.js` builds `VUE_PRESETS` from `JS_PRESETS`,
+`WEB_JS_PRESETS` and the two Vue plugins, and ends it with the rules that clash
+with Vue code turned off, so a project's own TypeScript block that extends it
+keeps them off. `vueConfig` applies the presets to `.vue` files and those
+rule-offs to `frontend/**`. `merge/vue/package.json` puts the plugins in the
+root `package.json`. devenv has no `frontend/` and cannot enable `vue`, so it
+holds the same plugins as its own devDependencies for
+`tests/test_eslint_vue.py`.
 
 Browser-only lint is split from `node_root` by plugin, not by rule: a plugin
 that only browser or web-server code needs goes in `web`, and one with some DOM
