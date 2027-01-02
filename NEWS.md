@@ -2,6 +2,11 @@
 
 ## v0.13.1
 
+### ✨ Added
+
+- `bin/pm` finds a django project kept in a subdirectory such as `backend/`,
+  when `[tool.uv.build-backend] module-root` names it.
+
 ### 🐛 Fixed
 
 - `make version` sets the version in the root `package.json` and in
