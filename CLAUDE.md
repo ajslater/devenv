@@ -38,7 +38,8 @@ Values only this repo needs (its own dependency groups, `extraPaths`) are fine
 to add to the root `pyproject.toml`; the merge keeps them.
 
 **Hand-maintained** at the root: `Makefile`, `cfg/devenv.mk`,
-`eslint.config.js`, `NEWS.md` and `.github/workflows/ci.yml`.
+`eslint.config.js`, `tsconfig.json`, `types/`, `NEWS.md` and
+`.github/workflows/ci.yml`.
 
 **Edit these instead** (the actual sources):
 
@@ -155,6 +156,17 @@ that only browser or web-server code needs goes in `web`, and one with some DOM
 rules stays in `node_root`, where they are inert. devenv has no browser code: it
 enables `web` so that its root and `node_modules` hold what the tests need, and
 its `eslint.config.js` uses the base config alone.
+
+The `.js` files stay JavaScript: projects import them by name, and most have no
+TypeScript. Each starts with `// @ts-check` and has JSDoc types, and
+`make typecheck-js`, part of devenv's own `make lint`, checks them in strict
+mode. `rootDirs` in `tsconfig.json` makes tsc read every `copy/<feature>` and
+`init/node_root` as the root of one project, so that `./eslint.config.base.js`
+resolves from another feature's `cfg/`: add a new feature with `.js` files
+there. `types/` declares the plugins that ship no types. `tsconfig.json`,
+`types/`, `typescript` and `@types/node` are devenv's alone; never put them in
+`copy/` or `merge/`. Give a value a type with a comment or a cast, never by
+changing what runs.
 
 ### Key Directories
 
