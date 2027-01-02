@@ -13,6 +13,9 @@ schema-command prints the schema to stdout, as JSON or YAML. It runs from the
 project root and without a shell. With --check, committed types that are missing
 or stale are an error, and types that are not committed are brought up to date.
 
+What schema-command prints to stderr, such as warnings, is shown only when it or
+the generator fails. Run the command by hand to see it.
+
 Standard library only; Python 3.11 for tomllib.
 """
 
@@ -63,23 +66,28 @@ def read_settings(document: Mapping[str, Any]) -> tuple[list[str], bool]:
     return shlex.split(command), committed
 
 
-def _run(command: Sequence[str]) -> bytes:
-    """Run command in the project root and return its stdout."""
+def _run(command: Sequence[str], warnings: bytes = b"") -> tuple[bytes, bytes]:
+    """
+    Run command in the project root and return its stdout and stderr.
+
+    If it fails, show its stderr, after the warnings of the command before it.
+    """
     try:
         result = subprocess.run(  # noqa: S603
-            command, check=False, cwd=ROOT, stdout=subprocess.PIPE
+            command, check=False, cwd=ROOT, capture_output=True
         )
     except OSError as exc:
         reason = f"cannot run {command[0]}: {exc.strerror}"
         raise ApiTypesError(reason) from exc
     if result.returncode:
+        sys.stderr.buffer.write(warnings + result.stderr)
         reason = f"`{shlex.join(command)}` failed with status {result.returncode}"
         raise ApiTypesError(reason)
-    return result.stdout
+    return result.stdout, result.stderr
 
 
-def generate(schema: bytes) -> bytes:
-    """Return the types of an OpenAPI schema."""
+def generate(schema: bytes, warnings: bytes) -> bytes:
+    """Return the types of an OpenAPI schema, whose command printed warnings."""
     if not GENERATOR.exists():
         reason = "typed-openapi is not installed: run `make install`"
         raise ApiTypesError(reason)
@@ -88,7 +96,8 @@ def generate(schema: bytes) -> bytes:
         source = (Path(tmp) / "openapi").with_suffix(suffix)
         source.write_bytes(schema)
         types = Path(tmp) / TYPES_PATH.name
-        _run((str(GENERATOR), str(source), "-o", str(types), "--no-include-client"))
+        command = (str(GENERATOR), str(source), "-o", str(types), "--no-include-client")
+        _run(command, warnings)
         return HEADER + types.read_bytes()
 
 
@@ -96,7 +105,7 @@ def update_types(*, check: bool) -> None:
     """Write the types if they changed, or fail if check finds committed ones stale."""
     document = tomllib.loads((ROOT / "pyproject.toml").read_bytes().decode())
     command, committed = read_settings(document)
-    types = generate(_run(command))
+    types = generate(*_run(command))
     if TYPES_PATH.is_file() and TYPES_PATH.read_bytes() == types:
         return
     if check and committed:
