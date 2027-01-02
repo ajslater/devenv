@@ -1,5 +1,12 @@
 # devenv News
 
+## v0.16.1
+
+### 🐛 Fixed
+
+- A TypeScript frontend whose Vite config imports `cfg/browser-floor.js` type
+  checks and builds again.
+
 ## v0.16.0
 
 ### ✨ Added
