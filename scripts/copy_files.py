@@ -9,9 +9,9 @@ Copy files from devenv copy/<feature>/ directories to a target project.
 For each enabled DEVENV_<FEATURE>, recursively copies all files from
 copy/<feature>/ into the target directory, preserving relative paths.
 Skips backup files (*~), .DS_Store, __pycache__ and files identical to the
-destination. A file named
-like eslint.config.init.js is installed without its ".init", so a starter
-does not act as a config inside devenv itself.
+destination. A file in PROJECT_OWNED is installed where it is missing and never
+replaced. A file named like eslint.config.init.js is installed without its
+".init", so a starter does not act as a config inside devenv itself.
 
 delete_disabled_files undoes a copy for the features a project does not
 enable, deleting only files that still hold devenv's bytes.
@@ -33,6 +33,10 @@ from _devenv_common import (
 # Editor backups and OS or interpreter droppings in a devenv checkout.
 SKIP_NAMES = frozenset({".DS_Store"})
 SKIP_DIRS = frozenset({"__pycache__"})
+# Files whose contents each project sets for itself. They ship from copy/, not
+# init/, because other copied files read them and fail without them, and only
+# copy/ reaches a project that adds the feature later.
+PROJECT_OWNED = frozenset({Path(".browserslistrc")})
 
 
 def _is_shipped(src_rel: Path) -> bool:
@@ -66,7 +70,7 @@ def copy_files(
     Copy files from <root_dir>/<feature>/ to dest, preserving relative paths.
 
     With clobber=False an existing file is never replaced, which is how
-    starter files from init/ are installed.
+    starter files from init/ are installed. One in PROJECT_OWNED never is.
 
     Returns (copied_count, skipped_count, list_of_dest_files).
     """
@@ -80,7 +84,9 @@ def copy_files(
             dest_file.parent.mkdir(parents=True, exist_ok=True)
 
             if dest_file.exists() and (
-                not clobber or filecmp.cmp(src_file, dest_file, shallow=False)
+                not clobber
+                or dest_rel in PROJECT_OWNED
+                or filecmp.cmp(src_file, dest_file, shallow=False)
             ):
                 skipped += 1
             else:
