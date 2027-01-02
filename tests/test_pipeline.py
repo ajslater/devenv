@@ -64,6 +64,16 @@ addopts = ["-ra", "--strict-markers", "--cov"]
 }
 
 
+# Logs the tool's name, the directory it ran in and its arguments.
+_RECORDING_STUB = """\
+#!/bin/sh
+echo "${0##*/} ${PWD##*/}: $*" >> "${0%/*}/calls.log"
+"""
+_VUE_APP_TEMPLATE = json.loads(
+    (_ROOT / "merge" / "vue" / "frontend" / "package.json").read_text()
+)
+
+
 def _stub_tools(bin_dir: Path) -> None:
     bin_dir.mkdir()
     for tool in ("bun", "bunx", "git", "pkill"):
@@ -486,8 +496,8 @@ def test_the_root_lint_takes_over_frontend(
 def test_vue_ships_its_config_and_goes_with_it(
     child: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Its plugins go into the root package.json, whose ESLint config loads them."""
-    files = ("cfg/eslint.config.vue.js", "cfg/vue.mk")
+    """Its plugins go into the root package.json, the app's packages into frontend's."""
+    files = ("cfg/eslint.config.vue.js", "cfg/vue.mk", "frontend/package.json")
     template = json.loads((_ROOT / "merge" / "vue" / "package.json").read_text())
 
     _run_update(child, FEATURE_SETS["vue"], monkeypatch)
@@ -497,11 +507,58 @@ def test_vue_ships_its_config_and_goes_with_it(
     assert template["devDependencies"].keys() <= package["devDependencies"].keys()
     # An empty frontend template must not stop vue's from merging.
     assert package["scripts"]["lint"] == "eslint_d --cache . && prettier --check ."
+    app_package = json.loads((child / "frontend" / "package.json").read_text())
+    assert app_package == _VUE_APP_TEMPLATE
 
     _run_update(child, FEATURE_SETS["frontend"], monkeypatch)
 
     assert not [name for name in files if (child / name).exists()]
     assert (child / "cfg" / "frontend.mk").is_file()
+
+
+def test_vue_merges_its_packages_into_the_projects_frontend(
+    child: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An older spec is raised; everything else the project wrote stays."""
+    stubs = child.parent / "stubs"
+    for tool in ("bun", "bunx"):
+        (stubs / tool).write_text(_RECORDING_STUB)
+    scripts = {"build": "vite build", "test:ci": "vitest run"}
+    package_json = child / "frontend" / "package.json"
+    package_json.parent.mkdir()
+    package_json.write_text(
+        json.dumps(
+            {
+                "name": "demo-frontend",
+                "scripts": scripts,
+                "dependencies": {"pinia": "^3.0.0", "vue": "^3.4.0"},
+                "devDependencies": {"vite": "^99.0.0"},
+            }
+        )
+    )
+
+    _run_update(child, FEATURE_SETS["vue"], monkeypatch)
+
+    merged = json.loads(package_json.read_text())
+    assert merged == {
+        "name": "demo-frontend",
+        "scripts": scripts,
+        "dependencies": {"pinia": "^3.0.0", **_VUE_APP_TEMPLATE["dependencies"]},
+        "devDependencies": {
+            **_VUE_APP_TEMPLATE["devDependencies"],
+            "vite": "^99.0.0",
+        },
+    }
+    assert (stubs / "calls.log").read_text().splitlines() == [
+        "bun project: install",
+        "bun frontend: install",
+        "bunx project: eslint --cache --fix package.json frontend/package.json",
+        "bunx project: prettier --write package.json frontend/package.json",
+    ]
+
+    _run_update(child, FEATURE_SETS["frontend"], monkeypatch)
+
+    assert json.loads(package_json.read_text()) == merged
 
 
 @pytest.mark.parametrize("edited", [False, True], ids=["unchanged", "edited"])

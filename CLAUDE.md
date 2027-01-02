@@ -88,7 +88,7 @@ refuse an unknown feature or an unmet requirement.
 | `web`       | `cfg/web.mk`       | Browser lint for JS and HTML, the browser floor, nginx formatting                                        | `node_root` |
 | `docs`      | `cfg/docs.mk`      | Zensical build/serve targets                                                                             |             |
 | `frontend`  | `cfg/frontend.mk`  | Runs the scripts of `frontend/package.json`: build, test, clean, dev                                     | `web`       |
-| `vue`       | `cfg/vue.mk`       | ESLint for Vue single-file components                                                                    | `frontend`  |
+| `vue`       | `cfg/vue.mk`       | ESLint for Vue single-file components; the core Vue packages in `frontend/`                              | `frontend`  |
 | `django`    | `cfg/django.mk`    | djlint, collectstatic before the build                                                                   | `python`    |
 | `docker`    | `cfg/docker.mk`    | Dockerfile lint/fix                                                                                      |             |
 | `ci`        | `cfg/ci.mk`        | Reusable GitHub Actions workflows (check, Docker, release), actions, release scripts, `[tool.devenv.ci]` | `python`    |
@@ -131,9 +131,10 @@ the rules that clash with Vue code, turned off, so a project can put its
 typescript-eslint presets between `JS_PRESETS` and it. `vueConfig` extends
 `JS_PRESETS`, `WEB_JS_PRESETS` and `VUE_PRESETS` onto `.vue` files and applies
 those rule-offs to `frontend/**`. `merge/vue/package.json` puts the plugins in
-the root `package.json`. devenv has no `frontend/` and cannot enable `vue`, so
-it holds the same plugins as its own devDependencies for
-`tests/test_eslint_vue.py`.
+the root `package.json`, and `merge/vue/frontend/package.json` puts the packages
+every Vue frontend shares in `frontend/package.json`, through a `ConfigMerge` of
+its own. devenv has no `frontend/` and cannot enable `vue`, so it holds the same
+plugins as its own devDependencies for `tests/test_eslint_vue.py`.
 
 Browser-only lint is split from `node_root` by plugin, not by rule: a plugin
 that only browser or web-server code needs goes in `web`, and one with some DOM
@@ -173,8 +174,9 @@ through sibling modules) to be declared.
   not enable that still hold devenv's bytes (`delete_disabled_files` in
   `copy_files.py`, `delete_disabled_configs` for the merged ones), stops a
   running eslint_d with the `bin/kill-eslint_d.sh` it just copied, runs the
-  three config mergers in process through their CLI `main(argv)`, formats the
-  merged files, writes `.devenv-version` and prints NEWS since the previous
+  three config mergers in process through their CLI `main(argv)`, runs
+  `bun install` at the root and beside any other merged `package.json`, formats
+  the merged files, writes `.devenv-version` and prints NEWS since the previous
   stamp
 - `add_features.py` — copies feature files and adds the Makefile includes;
   `--init` and `--convert` also install `init/` starters
