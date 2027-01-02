@@ -582,7 +582,7 @@ whose version matches the dev machines.
   as the project's GitHub publisher on PyPI.
 
 Third-party actions are pinned by commit SHA with the release as a comment
-(`uses: actions/checkout@<sha> # v6.1.0`). Bump them here, and change every use
+(`uses: actions/checkout@<sha> # v7.0.1`). Bump them here, and change every use
 of an action together; a test requires one pin per action.
 
 The `gha_std` feature, which also needs `ci`, copies in the standard `ci.yml`,
