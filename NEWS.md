@@ -1,5 +1,12 @@
 # devenv News
 
+## v0.17.0
+
+### ✨ Added
+
+- `make update` fails when a package in `patchedDependencies` has moved to a
+  version its patch is not for, and says what to do. bun only warns.
+
 ## v0.16.2
 
 ### 🐛 Fixed

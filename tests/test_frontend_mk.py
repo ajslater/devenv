@@ -1,4 +1,4 @@
-"""copy/frontend/cfg/frontend.mk run by make, with a bun that only reports its call."""
+"""copy/frontend/cfg/frontend.mk run by make; bun and uv only report their calls."""
 
 import json
 import shutil
@@ -10,14 +10,14 @@ import pytest
 _COPY = Path(__file__).resolve().parent.parent / "copy"
 _MAKE = shutil.which("make")
 _BUN_PATH = shutil.which("bun") or ""
-_BUN = '#!/bin/sh\necho "${PWD##*/}: $*"\n'
+_STUB = '#!/bin/sh\necho "${PWD##*/}: $*"\n'
 
 pytestmark = pytest.mark.skipif(not _MAKE, reason="needs make")
 
 
 def _make(tmp_path: Path, target: str) -> list[str]:
     """
-    Run target in a project with a frontend and return the calls to bun.
+    Run target in a project with a frontend and return the calls to bun and uv.
 
     The environment is bare: a BASH_ENV could put the real bun first on PATH.
     """
@@ -28,10 +28,11 @@ def _make(tmp_path: Path, target: str) -> list[str]:
     (project / "bin").mkdir()
     update = _COPY / "node" / "bin" / "update-deps-node.sh"
     update.copy_into(project / "bin", preserve_metadata=True)
-    bun = tmp_path / "stubs" / "bun"
-    bun.parent.mkdir()
-    bun.write_text(_BUN)
-    bun.chmod(0o755)
+    stubs = tmp_path / "stubs"
+    stubs.mkdir()
+    for tool in ("bun", "uv"):
+        (stubs / tool).write_text(_STUB)
+        (stubs / tool).chmod(0o755)
 
     assert _MAKE
     result = subprocess.run(  # noqa: S603
@@ -39,7 +40,7 @@ def _make(tmp_path: Path, target: str) -> list[str]:
         cwd=project,
         check=True,
         capture_output=True,
-        env={"PATH": f"{bun.parent}:/usr/bin:/bin"},
+        env={"PATH": f"{stubs}:/usr/bin:/bin"},
         text=True,
     )
     return result.stdout.splitlines()
@@ -50,7 +51,14 @@ def _make(tmp_path: Path, target: str) -> list[str]:
     [
         ("clean", ["project: run --cwd frontend --if-present clean"]),
         ("install", ["frontend: install"]),
-        ("update", ["frontend: update", "frontend: outdated"]),
+        (
+            "update",
+            [
+                "frontend: update",
+                "frontend: outdated",
+                "frontend: run --no-project ../bin/check-npm-patches.py",
+            ],
+        ),
         ("test", ["project: run --cwd frontend test:ci"]),
         ("build", ["project: run --cwd frontend build"]),
         ("lint", ["project: run --cwd frontend --if-present typecheck"]),

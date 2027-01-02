@@ -180,6 +180,14 @@ Merging only adds:
 - **Ignore files** are sorted bytewise (`LC_ALL=C`) with negations last, and a
   pattern that another one already covers is dropped.
 
+### Patched node packages
+
+`make update` runs `bun update` in the root and in `frontend/`, and then checks
+each `patchedDependencies` entry of that folder's `package.json`. bun leaves a
+patch out, with only a warning, once `package.json` asks for a newer version of
+the package than the patch is for. The check makes that an error, which stops
+`make update` there, and its message says how to carry the patch over.
+
 ### Updating every project
 
 From devenv, this runs `make update-devenv` in every project beside it, each
