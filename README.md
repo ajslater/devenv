@@ -111,7 +111,8 @@ an ESLint config of its own: ESLint would use it instead of the root's.
 `make lint-frontend` and `make fix-frontend` run ESLint and Prettier on
 `frontend/` alone. The feature's `pyproject.toml` template keeps the root's
 Python tools out of `frontend/`, and puts it in the sdist without its
-`node_modules`.
+`node_modules`. `make version V=1.2.3` sets the version in the root
+`package.json` and in the frontend's.
 
 ## Use
 
@@ -246,7 +247,10 @@ It lints `.vue` files with the presets a browser's `.js` files get,
 `eslint-plugin-vue`'s recommended rules and every `eslint-plugin-vue-scoped-css`
 rule. In all of `frontend/` it turns off three preset rules that clash with Vue
 code: `perfectionist/sort-objects`, `unicorn/name-replacements` and
-`unicorn/no-this-outside-of-class`.
+`unicorn/no-this-outside-of-class`. In `.vue` files it also turns off
+`unicorn/no-top-level-assignment-in-function` and
+`unicorn/prefer-top-level-await`, which read `<script setup>` as the top of a
+module.
 
 The update merges node packages into both of the project's `package.json` files:
 

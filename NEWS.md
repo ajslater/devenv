@@ -1,5 +1,14 @@
 # devenv News
 
+## v0.13.1
+
+### 🐛 Fixed
+
+- `make version` sets the version in the root `package.json` and in
+  `frontend/package.json`, not in the frontend's alone.
+- The `vue` preset no longer reports `unicorn/prefer-top-level-await` and
+  `unicorn/no-top-level-assignment-in-function` in `.vue` files.
+
 ## v0.13.0
 
 ### ✨ Added
