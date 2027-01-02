@@ -493,6 +493,21 @@ def test_the_root_lint_takes_over_frontend(
     assert _snapshot(child) == first
 
 
+def test_frontend_brings_typescript_lint_but_no_typescript(
+    child: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """typescript-eslint's peer range picks the root's TypeScript, not devenv."""
+    _run_update(child, FEATURE_SETS["frontend"], monkeypatch)
+
+    assert (child / "cfg" / "eslint.config.frontend.js").is_file()
+    package = json.loads((child / "package.json").read_text())
+    assert "typescript-eslint" in package["devDependencies"]
+    # Either would reach into a frontend that runs another TypeScript.
+    assert "typescript" not in package["devDependencies"]
+    assert "overrides" not in package
+    assert not (child / "frontend" / "package.json").exists()
+
+
 def test_vue_ships_its_config_and_goes_with_it(
     child: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -505,7 +520,6 @@ def test_vue_ships_its_config_and_goes_with_it(
     assert all((child / name).is_file() for name in files)
     package = json.loads((child / "package.json").read_text())
     assert template["devDependencies"].keys() <= package["devDependencies"].keys()
-    # An empty frontend template must not stop vue's from merging.
     assert package["scripts"]["lint"] == "eslint_d --cache . && prettier --check ."
     app_package = json.loads((child / "frontend" / "package.json").read_text())
     assert app_package == _VUE_APP_TEMPLATE

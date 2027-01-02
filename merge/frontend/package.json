@@ -1,1 +1,5 @@
-{}
+{
+  "devDependencies": {
+    "typescript-eslint": "^8.79.0"
+  }
+}
