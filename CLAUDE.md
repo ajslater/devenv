@@ -80,20 +80,21 @@ Child project Makefiles include `cfg/<feature>.mk`, which sets and exports
 projects get it, and the canonical include order. Update and `add_features.py`
 refuse an unknown feature or an unmet requirement.
 
-| Feature     | Config             | Purpose                                                                                                  | Requires    |
-| ----------- | ------------------ | -------------------------------------------------------------------------------------------------------- | ----------- |
-| `common`    | `cfg/common.mk`    | lint/fix/clean/update-devenv targets, help; Makefile and shell lint                                      |             |
-| `python`    | `cfg/python.mk`    | Python install/lint/test/build/publish targets                                                           |             |
-| `node`      | `cfg/node.mk`      | Node install/update targets                                                                              |             |
-| `node_root` | `cfg/node_root.mk` | Root-level Node package.json, eslint and prettier lint/fix                                               | `node`      |
-| `web`       | `cfg/web.mk`       | Browser lint for JS and HTML, the browser floor, nginx formatting                                        | `node_root` |
-| `docs`      | `cfg/docs.mk`      | Zensical build/serve targets                                                                             |             |
-| `frontend`  | `cfg/frontend.mk`  | Runs the scripts of `frontend/package.json`: build, test, typecheck, clean, dev; ESLint for TypeScript   | `web`       |
-| `vue`       | `cfg/vue.mk`       | ESLint for Vue single-file components; the core Vue packages in `frontend/`                              | `frontend`  |
-| `django`    | `cfg/django.mk`    | djlint, collectstatic before the build                                                                   | `python`    |
-| `docker`    | `cfg/docker.mk`    | Dockerfile lint/fix                                                                                      |             |
-| `ci`        | `cfg/ci.mk`        | Reusable GitHub Actions workflows (check, Docker, release), actions, release scripts, `[tool.devenv.ci]` | `python`    |
-| `gha_std`   | `cfg/gha_std.mk`   | The one standard `ci.yml` composing them, which every `ci` project runs                                  | `ci`        |
+| Feature     | Config             | Purpose                                                                                                  | Requires             |
+| ----------- | ------------------ | -------------------------------------------------------------------------------------------------------- | -------------------- |
+| `common`    | `cfg/common.mk`    | lint/fix/clean/update-devenv targets, help; Makefile and shell lint                                      |                      |
+| `python`    | `cfg/python.mk`    | Python install/lint/test/build/publish targets                                                           |                      |
+| `node`      | `cfg/node.mk`      | Node install/update targets                                                                              |                      |
+| `node_root` | `cfg/node_root.mk` | Root-level Node package.json, eslint and prettier lint/fix                                               | `node`               |
+| `web`       | `cfg/web.mk`       | Browser lint for JS and HTML, the browser floor, nginx formatting                                        | `node_root`          |
+| `docs`      | `cfg/docs.mk`      | Zensical build/serve targets                                                                             |                      |
+| `frontend`  | `cfg/frontend.mk`  | Runs the scripts of `frontend/package.json`: build, test, typecheck, clean, dev; ESLint for TypeScript   | `web`                |
+| `vue`       | `cfg/vue.mk`       | ESLint for Vue single-file components; the core Vue packages in `frontend/`                              | `frontend`           |
+| `api_types` | `cfg/api_types.mk` | The frontend's API types from the backend's OpenAPI schema, `[tool.devenv.api-types]`                    | `frontend`, `python` |
+| `django`    | `cfg/django.mk`    | djlint, collectstatic before the build                                                                   | `python`             |
+| `docker`    | `cfg/docker.mk`    | Dockerfile lint/fix                                                                                      |                      |
+| `ci`        | `cfg/ci.mk`        | Reusable GitHub Actions workflows (check, Docker, release), actions, release scripts, `[tool.devenv.ci]` | `python`             |
+| `gha_std`   | `cfg/gha_std.mk`   | The one standard `ci.yml` composing them, which every `ci` project runs                                  | `ci`                 |
 
 A child's `cfg/<project>.mk` that devenv does not ship (codex's `cfg/codex.mk`)
 is project-owned; put project-specific targets there, never in a feature `.mk`.
@@ -150,6 +151,16 @@ every Vue frontend shares in `frontend/package.json`, through a `ConfigMerge` of
 its own. devenv has no `frontend/` and cannot enable `frontend` or `vue`, so it
 holds the same packages as its own devDependencies for
 `tests/test_eslint_frontend.py` and `tests/test_eslint_vue.py`.
+
+`api_types` runs `typed-openapi` through `bin/build-api-types.py`. The output
+path, `frontend/src/api-schema.ts`, is fixed, so that devenv can keep other
+tools off it: `merge/api_types/` has the Prettier and codespell lines, and
+`frontendConfig` has the ESLint ignore, because an `eslint-disable` comment in
+the file is itself reported. `cfg/api_types.mk` makes `lint-api-types` a
+prerequisite of three targets in `frontend.mk`. `test-frontend` is a
+double-colon target, so `api_types` comes before `frontend` in `FEATURES`, or
+the tests would run first. devenv holds `typed-openapi` as its own devDependency
+for `tests/test_build_api_types.py`.
 
 Browser-only lint is split from `node_root` by plugin, not by rule: a plugin
 that only browser or web-server code needs goes in `web`, and one with some DOM

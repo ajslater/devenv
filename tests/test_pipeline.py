@@ -26,6 +26,15 @@ FEATURE_SETS = {
     "web": ("common", "node", "node_root", "web"),
     "frontend": ("common", "frontend", "node", "node_root", "web"),
     "vue": ("common", "frontend", "node", "node_root", "vue", "web"),
+    "api-types": (
+        "api_types",
+        "common",
+        "frontend",
+        "node",
+        "node_root",
+        "python",
+        "web",
+    ),
     "no-python": ("common", "docker", "node", "node_root"),
     "no-node-root": ("common", "node"),
     "common-only": ("common",),
@@ -573,6 +582,32 @@ def test_vue_merges_its_packages_into_the_projects_frontend(
     _run_update(child, FEATURE_SETS["frontend"], monkeypatch)
 
     assert json.loads(package_json.read_text()) == merged
+
+
+def test_api_types_brings_the_generator_and_keeps_tools_off_its_output(
+    child: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its override joins the project's own, and its files go with the feature."""
+    types = "frontend/src/api-schema.ts"
+    (child / "package.json").write_text(
+        json.dumps({"name": "demo", "overrides": {"typescript": "~6.0.3"}})
+    )
+
+    _run_update(child, FEATURE_SETS["api-types"], monkeypatch)
+
+    package = json.loads((child / "package.json").read_text())
+    assert "typed-openapi" in package["devDependencies"]
+    assert package["overrides"] == {"tinypool": "^2.1.2", "typescript": "~6.0.3"}
+    assert types in (child / ".prettierignore").read_text().splitlines()
+    pyproject = tomllib.loads((child / "pyproject.toml").read_text())
+    skip = pyproject["tool"]["codespell"]["skip"].split(",")
+    assert {f"./{types}", "node_modules"} <= set(skip)
+    shipped = [child / "bin/build-api-types.py", child / "cfg/api_types.mk"]
+    assert all(path.is_file() for path in shipped)
+
+    _run_update(child, ("python", *FEATURE_SETS["frontend"]), monkeypatch)
+
+    assert not [path for path in shipped if path.exists()]
 
 
 @pytest.mark.parametrize("edited", [False, True], ids=["unchanged", "edited"])

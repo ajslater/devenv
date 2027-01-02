@@ -1,5 +1,13 @@
 # devenv News
 
+## v0.16.0
+
+### ✨ Added
+
+- The `api_types` feature generates a frontend's API types from the backend's
+  OpenAPI schema. Set `schema-command` in `[tool.devenv.api-types]` and run
+  `make build-api-types`.
+
 ## v0.15.1
 
 ### ♻️ Changed

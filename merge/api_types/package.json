@@ -1,0 +1,8 @@
+{
+  "overrides": {
+    "tinypool": "^2.1.2"
+  },
+  "devDependencies": {
+    "typed-openapi": "^4.1.0"
+  }
+}

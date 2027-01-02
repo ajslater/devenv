@@ -24,10 +24,11 @@ class Feature:
 # The one list of features, in the order a project Makefile includes them.
 # The order is load-bearing: OVERRIDE_* is read when python.mk is parsed, and
 # `::` recipes run in include order, so django's collectstatic precedes the
-# python build.
+# python build and api_types' check precedes the frontend's tests.
 FEATURES: Final = MappingProxyType(
     {
         "django": Feature(requires=("python",)),
+        "api_types": Feature(requires=("frontend", "python")),
         "frontend": Feature(requires=("web",)),
         "python": Feature(),
         "ci": Feature(requires=("python",)),
