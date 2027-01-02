@@ -1,5 +1,24 @@
 # devenv News
 
+## v0.11.0
+
+### 💥 Breaking Changes
+
+> [!WARNING]
+>
+> - The `frontend` feature runs the scripts in `frontend/package.json` and no
+>   longer needs a `frontend/Makefile`. `build` and `test:ci` are required,
+>   `clean` and `dev` optional.
+> - The root `make fix` and `make lint` cover `frontend/`. Move the lines of
+>   `frontend/.prettierignore` to the root's, each with its `frontend/` path,
+>   and delete any ESLint config in `frontend/`.
+> - `frontend` requires `web`. In a project without it, run
+>   `uv run ../devenv/scripts/add_features.py web` before updating.
+
+### ✨ Added
+
+- `make dev-frontend` runs the frontend's dev server.
+
 ## v0.10.0
 
 ### ✨ Added

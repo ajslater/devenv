@@ -87,7 +87,7 @@ refuse an unknown feature or an unmet requirement.
 | `node_root` | `cfg/node_root.mk` | Root-level Node package.json, eslint and prettier lint/fix                                               | `node`      |
 | `web`       | `cfg/web.mk`       | Browser lint for JS and HTML, the browser floor, nginx formatting                                        | `node_root` |
 | `docs`      | `cfg/docs.mk`      | Zensical build/serve targets                                                                             |             |
-| `frontend`  | `cfg/frontend.mk`  | `frontend/` install/lint/test/build                                                                      |             |
+| `frontend`  | `cfg/frontend.mk`  | Runs the scripts of `frontend/package.json`: build, test, clean, dev                                     | `web`       |
 | `django`    | `cfg/django.mk`    | djlint, collectstatic before the build                                                                   | `python`    |
 | `docker`    | `cfg/docker.mk`    | Dockerfile lint/fix                                                                                      |             |
 | `ci`        | `cfg/ci.mk`        | Reusable GitHub Actions workflows (check, Docker, release), actions, release scripts, `[tool.devenv.ci]` | `python`    |
@@ -96,11 +96,14 @@ refuse an unknown feature or an unmet requirement.
 A child's `cfg/<project>.mk` that devenv does not ship (codex's `cfg/codex.mk`)
 is project-owned; put project-specific targets there, never in a feature `.mk`.
 
-With `frontend`, the root lint and fix skip `frontend/`
-(`merge/frontend/package.json` passes `--ignore-pattern frontend/` and
-`merge/frontend/.prettierignore` lists it) and run `make -C frontend lint` and
-`fix`, so `frontend/` must run ESLint and Prettier itself. Codex and washboard
-are the frontend projects; each `frontend/cfg/<project>-frontend.mk` runs them.
+With `frontend`, `frontend/` is a node project without a Makefile.
+`cfg/frontend.mk` runs its `package.json` scripts with `bun run --cwd frontend`:
+`build` and `test:ci` are required, `clean` and `dev` optional. The root lint
+and fix cover `frontend/` with the root's ESLint config and packages;
+`lint-frontend` and `fix-frontend` are the same run on `frontend/` alone and are
+not hooked into `lint::` and `fix::`. `merge/frontend/package.json` is an empty
+object, there only so that its `package.remove.json` is read, which takes the
+`--ignore-pattern frontend/` of 0.10.0 and older out of the root scripts.
 `merge/frontend/pyproject-template.toml` excludes `frontend/` from the root's
 Python tools and ships it in the sdist; the python template has no `frontend`
 entry.

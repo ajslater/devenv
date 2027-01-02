@@ -10,3 +10,7 @@ package-lock.json
 
 # since 0.2.11
 __snapshots__
+
+# since 0.11.0
+# The root eslint and prettier lint frontend/.
+frontend
