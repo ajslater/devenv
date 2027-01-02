@@ -2,6 +2,7 @@
 
 import os
 import sys
+lazy from pathlib import Path
 
 import pytest
 
@@ -169,26 +170,28 @@ def execute_from_command_line(argv):
 """
 
 
+def _write_site(base: Path, *, django: bool = True) -> None:
+    """Write an empty mysite package under base, and the stand-in django."""
+    modules = ["mysite/__init__.py", "mysite/settings.py"]
+    if django:
+        modules += ["django/__init__.py", "django/core/__init__.py"]
+    for module in modules:
+        path = base / module
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("")
+    if django:
+        management = base / "django/core/management/__init__.py"
+        management.parent.mkdir()
+        management.write_text(_FAKE_DJANGO_MANAGEMENT)
+
+
 def test_manage_imports_the_project_from_its_root(project: Project) -> None:
     """The root's packages win over another copy elsewhere on the path."""
     project.install("django/manage.py")
     # A decoy copy of the project elsewhere, and a stand-in django at the
     # root that is importable only if the root is on the path.
-    for module in (
-        "mysite/__init__.py",
-        "mysite/settings.py",
-        "elsewhere/mysite/__init__.py",
-        "elsewhere/mysite/settings.py",
-        "django/__init__.py",
-        "django/core/__init__.py",
-        "django/core/management/__init__.py",
-    ):
-        path = project.root / module
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("")
-    (project.root / "django/core/management/__init__.py").write_text(
-        _FAKE_DJANGO_MANAGEMENT
-    )
+    _write_site(project.root)
+    _write_site(project.root / "elsewhere", django=False)
 
     result = project.run(
         sys.executable,
@@ -200,6 +203,22 @@ def test_manage_imports_the_project_from_its_root(project: Project) -> None:
 
     assert result.returncode == 0, result.stderr
     assert result.stdout == f"{project.root / 'mysite' / 'settings.py'}\n"
+
+
+def test_manage_finds_the_project_under_the_module_root(project: Project) -> None:
+    """A project that keeps its packages in uv's module-root is found there."""
+    project.install("django/manage.py")
+    (project.root / "pyproject.toml").write_text(
+        '[tool.uv.build-backend]\nmodule-root = "backend"\n'
+    )
+    # The stand-in django is importable only if backend/ is on the path, and
+    # no variable names the settings module, so discovery has to look there.
+    _write_site(project.root / "backend")
+
+    result = project.run(sys.executable, "bin/manage.py", "check")
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == f"{project.root / 'backend/mysite/settings.py'}\n"
 
 
 @pytest.mark.parametrize(

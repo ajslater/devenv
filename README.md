@@ -94,6 +94,12 @@ django's collectstatic runs before the python build. collectstatic first runs
 `build-frontend`, which does nothing unless the frontend feature or the
 project's own `cfg/<project>.mk` defines it.
 
+With `django`, `bin/pm` runs Django's management commands through
+`bin/manage.py`. That looks for the one package with a settings module in the
+project root, or in `[tool.uv.build-backend] module-root` when the project keeps
+its packages in a subdirectory such as `backend/`. Set
+`[tool.devenv] django-settings-module` when there is more than one.
+
 With `frontend`, `frontend/` is a node project with its own `package.json` and
 lockfile, and needs no Makefile. The root targets run its scripts:
 
