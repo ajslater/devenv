@@ -19,7 +19,8 @@ Main orchestrator that:
    merged configs of features the project does not enable, and stops a
    running eslint_d
 4. Merges config files (package.json, YAML, TOML)
-5. Runs formatters on merged files
+5. Installs merged node dependencies, at the root and in frontend/, and
+   formats the merged files
 6. Stamps the project with devenv's version in .devenv-version
 
 Retirements that the project's stamp says it already had are skipped, and
@@ -96,8 +97,8 @@ class ConfigMerge:
 
     feature: str  # the feature that owns the file
     merger: Callable[[Sequence[str]], None]  # a merger module's CLI main
-    template: str  # file name under merge/<feature>/
-    output: str  # file name in the project
+    template: str  # path under merge/<feature>/
+    output: str  # path in the project
     # (flag, path under devenv) pairs, passed when devenv ships the path
     options: tuple[tuple[str, str], ...] = ()
     # a feature whose own merge of output takes this one's place
@@ -125,6 +126,13 @@ CONFIG_MERGES: Final = (
         "package.json",
         "package.json",
         (("--remove", "remove_node_packages.txt"),),
+    ),
+    # The app's own packages. The root package.json above holds the lint plugins.
+    ConfigMerge(
+        "vue",
+        merge_package_json.main,
+        "frontend/package.json",
+        "frontend/package.json",
     ),
     ConfigMerge("docs", merge_yaml.main, ".readthedocs.yaml", ".readthedocs.yaml"),
     ConfigMerge("docs", merge_toml.main, "zensical.toml", "zensical.toml"),
@@ -190,6 +198,7 @@ def merge_config(
     ]
     output = pd / merge.output
     if not output.is_file():
+        output.parent.mkdir(parents=True, exist_ok=True)
         sources[-1].copy(output)
     sources.append(output)
     with TemporaryDirectory() as tmp:
@@ -231,7 +240,7 @@ def delete_disabled_configs(devenv_src: Path, pd: Path, features: list[str]) -> 
             print(f"Deleted {merge.output}: feature {merge.feature} is off")  # noqa: T201
 
 
-def format_merged(merged: list[Path]) -> None:
+def format_merged(pd: Path, merged: list[Path]) -> None:
     """Install merged node dependencies and format the merged files."""
     if not merged:
         return
@@ -241,7 +250,10 @@ def format_merged(merged: list[Path]) -> None:
     # `bun install` syncs the lockfile with whatever the merge added or
     # changed, but leaves the merged specs alone.
     run(["bun", "install"])
-    names = [str(path.name) for path in merged]
+    for path in merged:
+        if path.name == "package.json" and path.parent != pd:
+            run(["bun", "install"], cwd=path.parent)
+    names = [str(path.relative_to(pd)) for path in merged]
     eslint = subprocess.run(  # noqa: S603
         ["bunx", "eslint", "--cache", "--fix", *names],  # noqa: S607
         check=False,
@@ -313,7 +325,7 @@ def main(*, update_deps: bool = True) -> None:
         run(["bun", "update"])
 
     merged_files = merge_configs(devenv_src, pd, features, stamp)
-    format_merged(merged_files)
+    format_merged(pd, merged_files)
     if version := devenv_version(devenv_src):
         (pd / STAMP_FILE).write_text(f"{version}\n")
     git_status([".*", "bin", "cfg", *merged_files])

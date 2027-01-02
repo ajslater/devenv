@@ -82,7 +82,7 @@ it: `add_features.py` and `update-devenv` stop with a one-line message.
 | `web`       | browser lint for JS and HTML, `.browserslistrc`, nginx formatting                             | `node_root` |
 | `docs`      | Zensical build and serve                                                                      |             |
 | `frontend`  | install, update, test, build and dev server for the node project in `frontend/`               | `web`       |
-| `vue`       | ESLint for Vue single-file components                                                         | `frontend`  |
+| `vue`       | ESLint for Vue single-file components; the core Vue packages in `frontend/`                   | `frontend`  |
 | `django`    | djlint, `bin/pm`, collectstatic before the python build                                       | `python`    |
 | `docker`    | hadolint and dockerfmt over every Dockerfile                                                  |             |
 | `ci`        | the GitHub Actions building blocks and release scripts below                                  | `python`    |
@@ -246,8 +246,15 @@ It lints `.vue` files with the presets a browser's `.js` files get,
 `eslint-plugin-vue`'s recommended rules and every `eslint-plugin-vue-scoped-css`
 rule. In all of `frontend/` it turns off three preset rules that clash with Vue
 code: `perfectionist/sort-objects`, `unicorn/name-replacements` and
-`unicorn/no-this-outside-of-class`. The plugins go into the root `package.json`,
-because the root config loads them.
+`unicorn/no-this-outside-of-class`.
+
+The update merges node packages into both of the project's `package.json` files:
+
+- The root one gets the ESLint plugins, because the root config loads them.
+- `frontend/package.json` gets `vue` and `vuetify` as dependencies, and `vite`,
+  `@vitejs/plugin-vue` and `vite-plugin-vuetify` as dev dependencies. A spec of
+  the project's with a higher floor stays. The project adds the rest, such as
+  pinia or vue-router, itself.
 
 File name case, `unicorn/no-null`, import aliases and TypeScript are the
 project's to set in its own `eslint.config.js`. For TypeScript, wrap the array

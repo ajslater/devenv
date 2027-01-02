@@ -1,5 +1,13 @@
 # devenv News
 
+## v0.13.0
+
+### ✨ Added
+
+- The `vue` feature adds `vue`, `vuetify`, `vite`, `@vitejs/plugin-vue` and
+  `vite-plugin-vuetify` to `frontend/package.json`, or raises them to devenv's
+  versions. A project's own higher versions stay.
+
 ## v0.12.0
 
 ### ✨ Added
