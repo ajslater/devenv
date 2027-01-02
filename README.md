@@ -82,6 +82,7 @@ it: `add_features.py` and `update-devenv` stop with a one-line message.
 | `web`       | browser lint for JS and HTML, `.browserslistrc`, nginx formatting                             | `node_root` |
 | `docs`      | Zensical build and serve                                                                      |             |
 | `frontend`  | install, update, test, build and dev server for the node project in `frontend/`               | `web`       |
+| `vue`       | ESLint for Vue single-file components                                                         | `frontend`  |
 | `django`    | djlint, `bin/pm`, collectstatic before the python build                                       | `python`    |
 | `docker`    | hadolint and dockerfmt over every Dockerfile                                                  |             |
 | `ci`        | the GitHub Actions building blocks and release scripts below                                  | `python`    |
@@ -222,6 +223,41 @@ A project that extends `JS_PRESETS` onto TypeScript or Vue files adds
 
 `web` also formats `nginx/http.d/` configs, with `prettier-plugin-nginx` and
 `bin/prettier-nginx.sh`.
+
+### Vue
+
+`vue` is for a Vue frontend in `frontend/`. Spread `vueConfig` after `webConfig`
+and before `browserFloor()`:
+
+```js
+import baseConfig from "./cfg/eslint.config.base.js";
+import vueConfig from "./cfg/eslint.config.vue.js";
+import webConfig, { browserFloor } from "./cfg/eslint.config.web.js";
+
+export default [
+    ...baseConfig,
+    ...webConfig,
+    ...vueConfig,
+    ...browserFloor(["frontend/src/**/*.{js,vue}"]),
+];
+```
+
+It lints `.vue` files with the presets a browser's `.js` files get,
+`eslint-plugin-vue`'s recommended rules and every `eslint-plugin-vue-scoped-css`
+rule. In all of `frontend/` it turns off three preset rules that clash with Vue
+code: `perfectionist/sort-objects`, `unicorn/name-replacements` and
+`unicorn/no-this-outside-of-class`. The plugins go into the root `package.json`,
+because the root config loads them.
+
+File name case, `unicorn/no-null`, import aliases and TypeScript are the
+project's to set in its own `eslint.config.js`. For TypeScript, wrap the array
+in ESLint's `defineConfig()` and add a block after `vueConfig` for
+`["**/*.ts", ...VUE_FILES]`. It extends, in this order, `JS_PRESETS`,
+`WEB_JS_PRESETS`, typescript-eslint's presets and `VUE_PRESETS`, so that Vue's
+parser wins on `.vue` files and hands scripts to the
+`languageOptions.parserOptions.parser` the block sets. End the array with
+`...PRETTIER_LAST` from the base config, which turns the layout rules off again.
+`VUE_FILES` and `VUE_PRESETS` are named exports of `cfg/eslint.config.vue.js`.
 
 ### The browser floor
 

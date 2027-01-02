@@ -5,8 +5,8 @@ export default [
   {
     // Templates: feature directories are snake_case to match the
     // DEVENV_<FEATURE> flags, and init files import paths that only exist
-    // once they are copied into a project.
-    files: ["copy/**", "init/**", "merge/**"],
+    // once they are copied into a project. So do the README's examples.
+    files: ["README.md/*.js", "copy/**", "init/**", "merge/**"],
     rules: {
       "import-x/no-unresolved": "off",
       "unicorn/filename-case": "off",

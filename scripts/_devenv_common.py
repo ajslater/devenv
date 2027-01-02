@@ -37,6 +37,7 @@ FEATURES: Final = MappingProxyType(
         "node": Feature(),
         "node_root": Feature(requires=("node",)),
         "web": Feature(requires=("node_root",)),
+        "vue": Feature(requires=("frontend",)),
         "common": Feature(default=True),
     }
 )

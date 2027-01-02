@@ -1,5 +1,15 @@
 # devenv News
 
+## v0.12.0
+
+### ✨ Added
+
+- The `vue` feature lints `.vue` files with the JavaScript and browser rules,
+  Vue's recommended rules and scoped CSS rules. Run
+  `uv run ../devenv/scripts/add_features.py vue`, then `make update-devenv`, and
+  spread `vueConfig` from `cfg/eslint.config.vue.js` after `webConfig` in
+  `eslint.config.js`, in place of any Vue setup of your own.
+
 ## v0.11.0
 
 ### 💥 Breaking Changes
