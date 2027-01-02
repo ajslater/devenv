@@ -74,6 +74,15 @@ def test_each_preset_lints_typescript(child: Path, preset: str) -> None:
     assert _RULES[preset] in lint(child)["rows.ts"]
 
 
+def test_generated_api_types_are_not_linted(child: Path) -> None:
+    """The file the api_types feature writes; the modules beside it still are."""
+    bad = _CLEAN.replace("rows: Row[]", "rows: any")
+    for name in ("api-schema.ts", "rows.ts"):
+        (child / "frontend" / "src" / name).write_text(bad)
+
+    assert lint(child).keys() == {"rows.ts"}
+
+
 def test_javascript_keeps_its_parser_and_rules(child: Path) -> None:
     """Only .ts files change, so a project can convert one file at a time."""
     typescript = resolved(child, "frontend/src/rows.ts")

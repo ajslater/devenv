@@ -73,24 +73,26 @@ Each feature is a `DEVENV_<FEATURE>` flag, set by including `cfg/<feature>.mk`
 in the project `Makefile`. A feature that needs another refuses to run without
 it: `add_features.py` and `update-devenv` stop with a one-line message.
 
-| Feature     | Adds                                                                                          | Requires    |
-| ----------- | --------------------------------------------------------------------------------------------- | ----------- |
-| `common`    | lint, fix, clean, `update-devenv`, help, ignore files, Makefile and shell script lint and fix |             |
-| `python`    | uv install, lint, typecheck, test, build and publish                                          |             |
-| `node`      | bun install and update, eslint_d                                                              |             |
-| `node_root` | eslint and prettier over JS, JSON, Markdown, TOML and YAML; `package.json`                    | `node`      |
-| `web`       | browser lint for JS and HTML, `.browserslistrc`, nginx formatting                             | `node_root` |
-| `docs`      | Zensical build and serve                                                                      |             |
-| `frontend`  | install, update, test, build and dev server for `frontend/`; ESLint for TypeScript            | `web`       |
-| `vue`       | ESLint for Vue single-file components; the core Vue packages in `frontend/`                   | `frontend`  |
-| `django`    | djlint, `bin/pm`, collectstatic before the python build                                       | `python`    |
-| `docker`    | hadolint and dockerfmt over every Dockerfile                                                  |             |
-| `ci`        | the GitHub Actions building blocks and release scripts below                                  | `python`    |
-| `gha_std`   | the standard `ci.yml` that uses them                                                          | `ci`        |
+| Feature     | Adds                                                                                          | Requires             |
+| ----------- | --------------------------------------------------------------------------------------------- | -------------------- |
+| `common`    | lint, fix, clean, `update-devenv`, help, ignore files, Makefile and shell script lint and fix |                      |
+| `python`    | uv install, lint, typecheck, test, build and publish                                          |                      |
+| `node`      | bun install and update, eslint_d                                                              |                      |
+| `node_root` | eslint and prettier over JS, JSON, Markdown, TOML and YAML; `package.json`                    | `node`               |
+| `web`       | browser lint for JS and HTML, `.browserslistrc`, nginx formatting                             | `node_root`          |
+| `docs`      | Zensical build and serve                                                                      |                      |
+| `frontend`  | install, update, test, build and dev server for `frontend/`; ESLint for TypeScript            | `web`                |
+| `vue`       | ESLint for Vue single-file components; the core Vue packages in `frontend/`                   | `frontend`           |
+| `api_types` | TypeScript types in `frontend/` for the backend's API, from its OpenAPI schema                | `frontend`, `python` |
+| `django`    | djlint, `bin/pm`, collectstatic before the python build                                       | `python`             |
+| `docker`    | hadolint and dockerfmt over every Dockerfile                                                  |                      |
+| `ci`        | the GitHub Actions building blocks and release scripts below                                  | `python`             |
+| `gha_std`   | the standard `ci.yml` that uses them                                                          | `ci`                 |
 
 The order of the includes matters, and `add_features.py` keeps it: `OVERRIDE_*`
 is read when `python.mk` is parsed, and `::` recipes run in include order, so
-django's collectstatic runs before the python build. collectstatic first runs
+django's collectstatic runs before the python build, and `api_types` brings the
+types up to date before the frontend's tests. collectstatic first runs
 `build-frontend`, which does nothing unless the frontend feature or the
 project's own `cfg/<project>.mk` defines it.
 
@@ -339,6 +341,48 @@ File name case, `unicorn/no-null`, the import alias and its resolver, and style
 rules are the project's to set in its own `eslint.config.js`. Options it sets on
 `no-unused-vars` go on `@typescript-eslint/no-unused-vars` too, which replaces
 it in TypeScript.
+
+### API types
+
+`api_types` generates TypeScript types for what the backend answers, from its
+OpenAPI schema, with [typed-openapi](https://github.com/astahmer/typed-openapi).
+The project supplies the command that prints the schema, as JSON or YAML, in
+`pyproject.toml`:
+
+```toml
+[tool.devenv.api-types]
+schema-command = "bin/pm spectacular --format openapi-json"
+committed = false  # default true
+```
+
+The command runs from the project root and without a shell. The one above is for
+Django with drf-spectacular. For FastAPI, write a script that prints
+`json.dumps(app.openapi())`, such as `bin/api-schema.py`, and run it with
+`uv run bin/api-schema.py`.
+
+`make build-api-types` writes the types to `frontend/src/api-schema.ts`. Import
+them from there; `EndpointByMethod` maps each method and path to its parameters
+and responses:
+
+```ts
+import type { EndpointByMethod } from "./api-schema";
+
+type Rows = EndpointByMethod["get"]["/api/rows"]["responses"][200];
+```
+
+`make lint-api-types` checks them. `make lint` includes it, and
+`make typecheck-frontend`, `test-frontend` and `build-frontend` run it first.
+What it does depends on `committed`:
+
+- `true`: the file is in git, so a build without Python, such as a frontend
+  stage in a Dockerfile, has it. The check fails if the file is missing or
+  stale. Run `make build-api-types` and commit it after changing the API.
+- `false`: the file is a build product, and the check updates it. Add
+  `frontend/src/api-schema.ts` to the project's `.gitignore`.
+
+Nothing lints or formats the generated file. The types have two limits: they do
+not mark `readOnly` properties, and they leave out endpoints that the schema
+marks deprecated.
 
 ### The browser floor
 

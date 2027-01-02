@@ -6,6 +6,7 @@ DEVENV_SRC := ../devenv
 # OVERRIDE_PUBLISH = 1
 
 # include cfg/django.mk
+# include cfg/api_types.mk
 # include cfg/frontend.mk
 # include cfg/python.mk
 # include cfg/ci.mk

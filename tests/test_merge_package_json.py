@@ -342,6 +342,17 @@ def test_deep_merge_overrides_keep_their_order() -> None:
     assert deep_merge(template, merged) == merged
 
 
+def test_deep_merge_keeps_both_sides_package_overrides() -> None:
+    """Npm's top-level overrides are an object, which merges by package."""
+    template = {"overrides": {"tinypool": "^2.1.2"}}
+    project = {"overrides": {"typescript": "~6.0.3"}}
+
+    merged = deep_merge(template, project)
+
+    assert merged == {"overrides": {"tinypool": "^2.1.2", "typescript": "~6.0.3"}}
+    assert deep_merge(template, merged) == merged
+
+
 @pytest.mark.parametrize(
     ("base", "update", "expected"),
     [

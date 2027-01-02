@@ -34,6 +34,7 @@ def test_starter_makefile_includes_only_common() -> None:
     assert "# include cfg/node_root.mk" in _INIT_MAKEFILE
     assert "# include cfg/web.mk" in _INIT_MAKEFILE
     assert "# include cfg/vue.mk" in _INIT_MAKEFILE
+    assert "# include cfg/api_types.mk" in _INIT_MAKEFILE
 
 
 def test_include_inserts_missing_lines_in_order() -> None:
@@ -112,6 +113,19 @@ def test_vue_requires_frontend(project: Path) -> None:
         add_features.add_features(
             ["vue", "web", "node", "node_root"], init=False, convert=False
         )
+    assert not any(project.iterdir())
+
+
+@pytest.mark.parametrize(
+    ("others", "missing"),
+    [(["python"], "frontend"), (["frontend", "web", "node", "node_root"], "python")],
+)
+def test_api_types_requires_both_sides(
+    project: Path, others: list[str], missing: str
+) -> None:
+    """The schema comes from the Python backend, the types go into frontend/."""
+    with pytest.raises(SystemExit, match=f"'api_types' requires '{missing}'"):
+        add_features.add_features(["api_types", *others], init=False, convert=False)
     assert not any(project.iterdir())
 
 

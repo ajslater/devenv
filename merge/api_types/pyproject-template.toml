@@ -1,0 +1,2 @@
+[tool.codespell]
+skip = "./frontend/src/api-schema.ts"

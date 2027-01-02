@@ -83,6 +83,12 @@ export const TS_SYNTAX_ONLY = Object.freeze({
 // Spread it after baseConfig and webConfig. vueConfig includes it.
 const frontendConfig = defineConfig([
   {
+    // The api_types feature generates it. A disable comment in the file would
+    // not do: three rules report the comment itself.
+    ignores: ["frontend/src/api-schema.ts"],
+    name: "devenv/generated-api-types",
+  },
+  {
     ...CONFIGS.js,
     extends: [...JS_PRESETS, ...WEB_JS_PRESETS, ...TS_PRESETS],
     files: TS_FILES,
