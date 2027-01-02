@@ -15,8 +15,9 @@ Update a project by merging devenv templates and copying feature files.
 Main orchestrator that:
 1. Deletes obsolete files listed in remove_files.txt
 2. Merges dotfiles from merge/<feature>/
-3. Copies files from copy/<feature>/, deletes the unchanged files of
-   features the project does not enable, and stops a running eslint_d
+3. Copies files from copy/<feature>/, deletes the unchanged files and
+   merged configs of features the project does not enable, and stops a
+   running eslint_d
 4. Merges config files (package.json, YAML, TOML)
 5. Runs formatters on merged files
 6. Stamps the project with devenv's version in .devenv-version
@@ -38,7 +39,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Final
-lazy from collections.abc import Callable, Sequence
+lazy from collections.abc import Callable, Collection, Sequence
 
 import merge_package_json
 import merge_toml
@@ -59,7 +60,7 @@ from _devenv_common import (
     run,
 )
 from _makefiles import format_makefiles, included_features
-from copy_files import copy_files, delete_disabled_files
+from copy_files import copy_files, delete_disabled_files, is_devenv_copy
 from merge_dotfiles import (
     merge_dotfiles,
     read_retired_lines,
@@ -99,6 +100,12 @@ class ConfigMerge:
     output: str  # file name in the project
     # (flag, path under devenv) pairs, passed when devenv ships the path
     options: tuple[tuple[str, str], ...] = ()
+    # a feature whose own merge of output takes this one's place
+    unless: str = ""
+
+    def applies(self, features: Collection[str]) -> bool:
+        """Return whether a project with these features gets this merge."""
+        return self.feature in features and self.unless not in features
 
 
 def retirement_sibling(template: Path) -> Path:
@@ -122,6 +129,15 @@ CONFIG_MERGES: Final = (
     ConfigMerge("docs", merge_yaml.main, ".readthedocs.yaml", ".readthedocs.yaml"),
     ConfigMerge("docs", merge_toml.main, "zensical.toml", "zensical.toml"),
     ConfigMerge("python", merge_toml.main, "pyproject-template.toml", "pyproject.toml"),
+    # Without python, docs brings only the dependency group `make docs` runs. With
+    # it, python's merge reads docs' pyproject-template.toml, which holds the group.
+    ConfigMerge(
+        "docs",
+        merge_toml.main,
+        "pyproject-docs.toml",
+        "pyproject.toml",
+        unless="python",
+    ),
     ConfigMerge("ci", merge_yaml.main, "compose.yaml", "compose.yaml"),
 )
 
@@ -194,9 +210,25 @@ def merge_configs(
     return [
         output
         for merge in CONFIG_MERGES
-        if merge.feature in features
+        if merge.applies(features)
         and (output := merge_config(devenv_src, pd, features, merge, stamp))
     ]
+
+
+def delete_disabled_configs(devenv_src: Path, pd: Path, features: list[str]) -> None:
+    """
+    Delete each merged file that only a disabled feature brought.
+
+    As with the files delete_disabled_files deletes, only one identical to
+    devenv's template goes, and a file an enabled feature merges stays.
+    """
+    kept = {merge.output for merge in CONFIG_MERGES if merge.applies(features)}
+    for merge in CONFIG_MERGES:
+        template = devenv_src / "merge" / merge.feature / merge.template
+        output = pd / merge.output
+        if merge.output not in kept and is_devenv_copy(template, output):
+            output.unlink()
+            print(f"Deleted {merge.output}: feature {merge.feature} is off")  # noqa: T201
 
 
 def format_merged(merged: list[Path]) -> None:
@@ -261,6 +293,7 @@ def main(*, update_deps: bool = True) -> None:
     copied, file_skipped, _copied_paths = copy_files(devenv_src / "copy", pd, features)
     report_counts("Copied files", copied=copied, skipped=file_skipped)
     delete_disabled_files(devenv_src / "copy", pd, features)
+    delete_disabled_configs(devenv_src, pd, features)
 
     # Sort ignore files with the sort-ignore.sh just copied, not the
     # project's old one.

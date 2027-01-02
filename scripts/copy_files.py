@@ -91,7 +91,7 @@ def copy_files(
     return copied, skipped, dest_files
 
 
-def _is_devenv_copy(src_file: Path, dest_file: Path) -> bool:
+def is_devenv_copy(src_file: Path, dest_file: Path) -> bool:
     """Return whether dest_file is a plain file holding src_file's bytes."""
     return (
         dest_file.is_file()
@@ -118,7 +118,7 @@ def _disabled_copies(
     disabled = [feature for feature in FEATURES if feature not in features]
     for feature, feature_dir in iter_feature_dirs(root_dir, disabled):
         for src_file, dest_rel in _shipped_files(feature_dir):
-            if dest_rel not in enabled and _is_devenv_copy(src_file, dest / dest_rel):
+            if dest_rel not in enabled and is_devenv_copy(src_file, dest / dest_rel):
                 yield feature, dest_rel
 
 

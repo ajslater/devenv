@@ -46,6 +46,7 @@ _TOML_TEMPLATES = sorted(
     if ".remove" not in path.suffixes
 )
 _ZENSICAL_TEMPLATE = _ROOT / "merge" / "docs" / "zensical.toml"
+_DOCS_PYPROJECT_TEMPLATE = _ROOT / "merge" / "docs" / "pyproject-template.toml"
 _PACKAGE_REMOVE = _ROOT / "merge" / "node_root" / "package.remove.json"
 _PACKAGE_TEMPLATE = _ROOT / "merge" / "node_root" / "package.json"
 _PACKAGE_INIT_TEMPLATE = _ROOT / "init" / "node_root" / "package.json"
@@ -536,20 +537,26 @@ def test_template_ships_no_retired_value(template: Path) -> None:
     """
     No remove file may retire what a template merged wherever it applies ships.
 
-    A feature's remove file applies wherever the feature does, and so do the
-    templates of the features it requires: docs' pyproject-template.remove.toml
-    faces both docs' and python's pyproject-template.toml. Retiring what one of
+    A feature's remove file applies wherever the feature does and the template's
+    file is merged, and so do the templates of the features it requires and of
+    the one that owns the merge: docs' pyproject-template.remove.toml faces both
+    docs' and python's pyproject-template.toml. Retiring what one of
     those ships would never take. python's may retire what only docs ships,
     which a project keeps exactly when it enables docs.
     """
     doc = tomlkit.parse(template.read_text())
     before = tomlkit.dumps(doc)
+    owners = {
+        merge.feature
+        for merge in update_devenv.CONFIG_MERGES
+        if merge.template == template.name
+    }
     removes = sorted(
         remove
         for remove in (_ROOT / "merge").glob(f"*/{template.stem}.remove.toml")
-        if template.parent.name in _implied(remove.parent.name)
+        if template.parent.name in _implied(remove.parent.name) | owners
     )
-    if template.parent.name == "docs":
+    if template in (_ZENSICAL_TEMPLATE, _DOCS_PYPROJECT_TEMPLATE):
         assert removes
 
     for remove in removes:

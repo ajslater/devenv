@@ -1,5 +1,17 @@
 # devenv News
 
+## v0.10.0
+
+### ✨ Added
+
+- The `docs` feature no longer needs `python`. A project without `python` gets a
+  `pyproject.toml` that holds only what `make docs` runs.
+
+### ♻️ Changed
+
+- Turning a feature off also deletes the config files only it merged, such as
+  `.readthedocs.yaml`, if the project never changed them.
+
 ## v0.9.2
 
 ### ♻️ Changed
