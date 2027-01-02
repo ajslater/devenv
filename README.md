@@ -379,8 +379,7 @@ committed = false  # default true
 The command runs from the project root and without a shell. The one above is for
 Django with drf-spectacular. For FastAPI, write a script that prints
 `json.dumps(app.openapi())`, such as `bin/api-schema.py`, and run it with
-`uv run bin/api-schema.py`. The command's warnings are shown only when it or the
-generator fails. To see them, run the command by hand.
+`uv run bin/api-schema.py`.
 
 `make build-api-types` writes the types to `frontend/src/api-schema.ts`. Import
 them from there; `EndpointByMethod` maps each method and path to its parameters

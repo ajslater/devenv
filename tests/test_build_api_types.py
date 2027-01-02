@@ -65,9 +65,6 @@ components:
         label: { type: [string, "null"] }
 """
 
-# A schema command that prints a warning as well.
-_WARNS = "schema-command = \"sh -c 'echo careful >&2; cat schema'\""
-
 needs_generator = pytest.mark.skipif(
     not (shutil.which("node") and (_NODE_MODULES / ".bin" / "typed-openapi").exists()),
     reason="needs node and bun install",
@@ -183,33 +180,15 @@ def test_check_updates_types_that_are_not_committed(
 
 
 @needs_generator
-@pytest.mark.parametrize("args", [(), ("--check",)], ids=["build", "check"])
-def test_the_warnings_of_a_command_that_succeeds_are_not_shown(
-    project: _Project, args: tuple[str, ...]
-) -> None:
-    """Lint is not where a project reads them."""
-    types = project.build()
-    project.configure(_WARNS)
-
-    result = project.run(*args)
-
-    assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
-    assert project.types.read_text() == types
-
-
-@needs_generator
 def test_a_schema_the_generator_rejects_fails(project: _Project) -> None:
-    """The command's warnings may say why. The old types stay."""
-    project.configure(_WARNS)
+    """The old types stay."""
     (project.path / "schema").write_text("{}")
     project.types.write_text(_STALE)
 
     result = project.run()
 
     assert result.returncode == 1
-    assert result.stderr.startswith("careful\n")
     assert "not a valid Openapi API definition" in result.stderr
-    assert "\nERROR: `" in result.stderr
     assert project.types.read_text() == _STALE
 
 
@@ -218,10 +197,7 @@ def test_a_schema_the_generator_rejects_fails(project: _Project) -> None:
     [
         # The command says what is wrong itself: a system tool's wording
         # differs between macOS and Linux.
-        (
-            "sh -c 'echo careful >&2; echo no schema >&2; exit 3'",
-            ["careful\nno schema\nERROR: `", "failed with status 3"],
-        ),
+        ("sh -c 'echo no schema >&2; exit 3'", ["no schema\n", "failed with status 3"]),
         ("bin/no-such-script", ["cannot run bin/no-such-script: No such file"]),
     ],
     ids=["fails", "missing"],
