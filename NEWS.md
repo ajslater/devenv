@@ -1,5 +1,12 @@
 # devenv News
 
+## v0.15.1
+
+### ♻️ Changed
+
+- The shipped ESLint configs and `cfg/browser-floor.js` carry JSDoc types, which
+  editors show and check.
+
 ## v0.15.0
 
 ### ✨ Added

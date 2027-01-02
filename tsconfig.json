@@ -1,0 +1,27 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "lib": ["esnext"],
+    "module": "nodenext",
+    "noEmit": true,
+    "rootDirs": [
+      "copy/frontend",
+      "copy/node_root",
+      "copy/vue",
+      "copy/web",
+      "init/node_root"
+    ],
+    "skipLibCheck": true,
+    "strict": true,
+    "target": "esnext",
+    "types": ["node"]
+  },
+  "include": [
+    "types/**/*.d.ts",
+    "cfg/**/*.js",
+    "copy/**/*.js",
+    "init/**/*.js",
+    "eslint.config.js"
+  ]
+}
