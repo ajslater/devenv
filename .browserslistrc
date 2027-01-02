@@ -1,15 +1,14 @@
 # Browser floor: the oldest browsers this project's web code must run on.
 #
-# This is the one place the floor is declared. devenv ships this file to
-# every web project, so change it in devenv (copy/web/.browserslistrc),
-# never in a child. cfg/browser-floor.js reads it for ESLint (browserFloor()
-# in cfg/eslint.config.web.js) and for the Vite build target, and
-# eslint-plugin-compat finds it by itself. Run `make kill-eslint_d` after a
+# This is the one place the floor is declared, and it belongs to the project:
+# devenv installs this default once and no update replaces it. Set it to what
+# this project supports. cfg/browser-floor.js reads it for ESLint
+# (browserFloor() in cfg/eslint.config.web.js) and for the Vite build target,
+# and eslint-plugin-compat finds it by itself. Run `make kill-eslint_d` after a
 # change.
 #
-# Each line is `<browser> >= <version>`, and each version is the last one the
-# oldest hardware we still support can run. The floor is set from Codex,
-# devenv's largest web project.
+# Each line is `<browser> >= <version>`. In this default, each version is the
+# last one the oldest hardware Codex still supports can run.
 #
 # Why iOS 16 and not 17: Apple backports the same occasional security fixes
 # to iOS 15 through 18, so patches do not separate them. iOS 17 would drop

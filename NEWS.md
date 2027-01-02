@@ -19,6 +19,11 @@
 
 - `make dev-frontend` runs the frontend's dev server.
 
+### ♻️ Changed
+
+- Each project now owns its `.browserslistrc`. The update installs the default
+  browser floor where the file is missing and never replaces one that exists.
+
 ## v0.10.0
 
 ### ✨ Added
