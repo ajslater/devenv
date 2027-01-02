@@ -30,6 +30,25 @@ def _ship(root: Path, feature: str, rel: str) -> None:
     src.write_text("devenv's\n")
 
 
+def test_a_project_owned_file_is_installed_once(tmp_path: Path) -> None:
+    """The browser floor arrives when missing; an update keeps the project's."""
+    root = tmp_path / "copy"
+    for rel in (".browserslistrc", "cfg/browser-floor.js"):
+        _ship(root, "web", rel)
+    dest = tmp_path / "project"
+
+    copy_files.copy_files(root, dest, ["web"])
+    assert (dest / ".browserslistrc").read_text() == "devenv's\n"
+
+    for rel in (".browserslistrc", "cfg/browser-floor.js"):
+        (dest / rel).write_text("the project's\n")
+    copied, skipped, _paths = copy_files.copy_files(root, dest, ["web"])
+
+    assert (copied, skipped) == (1, 1)
+    assert (dest / ".browserslistrc").read_text() == "the project's\n"
+    assert (dest / "cfg" / "browser-floor.js").read_text() == "devenv's\n"
+
+
 def test_delete_disabled_files_deletes_only_devenvs_bytes(tmp_path: Path) -> None:
     """A file a disabled feature ships goes unless the project owns it."""
     root = tmp_path / "copy"

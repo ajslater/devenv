@@ -214,10 +214,10 @@ A project that extends `JS_PRESETS` onto TypeScript or Vue files adds
 
 ### The browser floor
 
-`web` ships `.browserslistrc`, the oldest browsers a project's web code must run
-on, each with the hardware that sets it. It is the same in every project, so
-change it in devenv, in `copy/web/.browserslistrc`. The build, the lint and the
-lint's fixes follow it:
+`web` installs `.browserslistrc`, the oldest browsers a project's web code must
+run on. The project owns it: an update installs the default, Codex's floor, only
+where the file is missing, so set it to what the project supports. The build,
+the lint and the lint's fixes follow it:
 
 - `eslint-plugin-compat` reads it for every `.js` file.
 - `browserFloor(files)`, from `cfg/eslint.config.web.js`, holds the files a
@@ -393,7 +393,7 @@ The sources are:
 
 - `copy/<feature>/` Scripts and configs copied wholesale into projects, such as
   `bin/` scripts and `cfg/*.mk`. A project's copies are replaced on every
-  update, so edit them here.
+  update, so edit them here. Only `.browserslistrc` is the project's to edit.
 - `merge/<feature>/` Configs merged into projects: ignore and rc dotfiles,
   `package.json`, `pyproject-template.toml`, `pyproject-docs.toml`,
   `zensical.toml`, `.readthedocs.yaml` and `compose.yaml`. Any enabled feature

@@ -111,7 +111,9 @@ entry.
 through a `ConfigMerge` marked `unless="python"`. Both hold the Zensical spec,
 and a test requires them to match.
 
-`copy/web/.browserslistrc` is the one place the browser floor is declared.
+A project's `.browserslistrc` is the one place its browser floor is declared.
+The project owns it: `copy/web/.browserslistrc` is the default, and
+`PROJECT_OWNED` in `copy_files.py` keeps updates from replacing it.
 `cfg/browser-floor.js` reads it, for `browserFloor(files)` in
 `cfg/eslint.config.web.js` and for a Vite `build.target`; it imports only
 `node:` built-ins, since a Vite config in `frontend/` loads it. `FLOOR_APIS` in
