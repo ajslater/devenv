@@ -301,10 +301,31 @@ with Vue code: `perfectionist/sort-objects`, `unicorn/name-replacements` and
 `unicorn/prefer-top-level-await`, which read `<script setup>` as the top of a
 module. `.ts` files in `frontend/` get Vue's rules too.
 
-Look over what `make fix` changes for the Vuetify rules. Replacing a class or
-prop that Vuetify dropped brings its effect back, which moves the layout. And
-`vuetify/no-deprecated-events` rewrites an `@input` on a text field that is
-meant for the native event; its handler would then get the value instead.
+Read what `make fix` changes for the Vuetify rules before committing it: these
+fixes change what a page shows.
+
+Vuetify 4 dropped classes and props that Vuetify 3 had, and a project that is
+already on Vuetify 4 may still carry some. Vuetify ignores them without an
+error, so that text has had no size of its own since the move, and those props
+no effect. The fix writes the Vuetify 4 name in, and the effect comes back:
+
+- A typography class gets its new name: `text-h4` becomes `text-headline-large`,
+  `text-body-2` becomes `text-body-medium`, `text-caption` becomes
+  `text-body-small`. The text takes that class's size, weight and spacing again.
+- A dead prop becomes a live one: `top` on a menu becomes `location="top"`,
+  `multi-line` on a snackbar becomes a `min-height`, `filled` on a text field
+  becomes `variant="filled"`.
+
+For each one, either keep the fix, which restores what the template was written
+to do, or delete the dead class or prop, which keeps the page as it has looked
+since the move to Vuetify 4. The typography classes set no color. They take
+their font from `--v-font-body` and `--v-font-heading`, so a project with a font
+of its own sets those variables, not a `font-family` on the root element.
+
+One fix can break a component. `vuetify/no-deprecated-events` rewrites `@input`
+on a text field to `@update:model-value`. A handler written for the native
+event, which reads `event.target`, then gets the value instead: keep `@input`
+there, with a comment that turns the rule off for that line.
 
 A component is parsed by its `lang`: `<script lang="ts">` as TypeScript, a plain
 `<script>` as JavaScript. ESLint picks rules by file name, though, and cannot
