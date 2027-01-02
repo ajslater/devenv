@@ -103,14 +103,17 @@ its packages in a subdirectory such as `backend/`. Set
 With `frontend`, `frontend/` is a node project with its own `package.json` and
 lockfile, and needs no Makefile. The root targets run its scripts:
 
-| Target                | Script in `frontend/package.json` |          |
-| --------------------- | --------------------------------- | -------- |
-| `make build-frontend` | `build`                           | required |
-| `make test-frontend`  | `test:ci`                         | required |
-| `make clean-frontend` | `clean`                           | optional |
-| `make dev-frontend`   | `dev`                             | optional |
+| Target                    | Script in `frontend/package.json` |          |
+| ------------------------- | --------------------------------- | -------- |
+| `make build-frontend`     | `build`                           | required |
+| `make test-frontend`      | `test:ci`                         | required |
+| `make typecheck-frontend` | `typecheck`                       | optional |
+| `make clean-frontend`     | `clean`                           | optional |
+| `make dev-frontend`       | `dev`                             | optional |
 
-`make build`, `test`, `clean`, `install` and `update` include the frontend. The
+`make build`, `test`, `clean`, `install` and `update` include the frontend, and
+`make lint` runs its type check. A frontend with TypeScript adds a `typecheck`
+script such as `tsc --noEmit`, and needs its packages installed to lint. The
 root `make lint` and `make fix` cover `frontend/` with the root's
 `eslint.config.js`, `.prettierignore` and packages, so `frontend/` must not have
 an ESLint config of its own: ESLint would use it instead of the root's.

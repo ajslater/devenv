@@ -12,6 +12,8 @@
   JavaScript ones. Spread `typescriptComponents()` from
   `cfg/eslint.config.vue.js` once they are all TypeScript, or give it the globs
   of those that are.
+- `make lint` runs the `typecheck` script of `frontend/package.json` if it has
+  one. `make typecheck-frontend` runs it alone.
 
 ## v0.13.1
 

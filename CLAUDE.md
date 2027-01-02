@@ -87,7 +87,7 @@ refuse an unknown feature or an unmet requirement.
 | `node_root` | `cfg/node_root.mk` | Root-level Node package.json, eslint and prettier lint/fix                                               | `node`      |
 | `web`       | `cfg/web.mk`       | Browser lint for JS and HTML, the browser floor, nginx formatting                                        | `node_root` |
 | `docs`      | `cfg/docs.mk`      | Zensical build/serve targets                                                                             |             |
-| `frontend`  | `cfg/frontend.mk`  | Runs the scripts of `frontend/package.json`: build, test, clean, dev; ESLint for TypeScript              | `web`       |
+| `frontend`  | `cfg/frontend.mk`  | Runs the scripts of `frontend/package.json`: build, test, typecheck, clean, dev; ESLint for TypeScript   | `web`       |
 | `vue`       | `cfg/vue.mk`       | ESLint for Vue single-file components; the core Vue packages in `frontend/`                              | `frontend`  |
 | `django`    | `cfg/django.mk`    | djlint, collectstatic before the build                                                                   | `python`    |
 | `docker`    | `cfg/docker.mk`    | Dockerfile lint/fix                                                                                      |             |
@@ -99,11 +99,12 @@ is project-owned; put project-specific targets there, never in a feature `.mk`.
 
 With `frontend`, `frontend/` is a node project without a Makefile.
 `cfg/frontend.mk` runs its `package.json` scripts with `bun run --cwd frontend`:
-`build` and `test:ci` are required, `clean` and `dev` optional. The root lint
-and fix cover `frontend/` with the root's ESLint config and packages;
-`lint-frontend` and `fix-frontend` are the same run on `frontend/` alone and are
-not hooked into `lint::` and `fix::`. `merge/frontend/package.remove.json` takes
-the `--ignore-pattern frontend/` of 0.10.0 and older out of the root scripts.
+`build` and `test:ci` are required, `clean`, `typecheck` and `dev` optional.
+`typecheck-frontend` is hooked into `lint::`. The root lint and fix cover
+`frontend/` with the root's ESLint config and packages; `lint-frontend` and
+`fix-frontend` are the same run on `frontend/` alone and are not hooked into
+`lint::` and `fix::`. `merge/frontend/package.remove.json` takes the
+`--ignore-pattern frontend/` of 0.10.0 and older out of the root scripts.
 `merge/frontend/pyproject-template.toml` excludes `frontend/` from the root's
 Python tools and ships it in the sdist; the python template has no `frontend`
 entry.
