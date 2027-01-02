@@ -124,13 +124,13 @@ rules that forbid it and the `unicorn` and `regexp` rules whose fixes introduce
 it, and MDN's data decides which side is on. Projects opt in by calling
 `browserFloor()`.
 
-`cfg/eslint.config.vue.js` builds `VUE_PRESETS` from `JS_PRESETS`,
-`WEB_JS_PRESETS` and the two Vue plugins, and ends it with the rules that clash
-with Vue code turned off, so a project's own TypeScript block that extends it
-keeps them off. `vueConfig` applies the presets to `.vue` files and those
-rule-offs to `frontend/**`. `merge/vue/package.json` puts the plugins in the
-root `package.json`. devenv has no `frontend/` and cannot enable `vue`, so it
-holds the same plugins as its own devDependencies for
+`VUE_PRESETS` in `cfg/eslint.config.vue.js` holds only the two Vue plugins and
+the rules that clash with Vue code, turned off, so a project can put its
+typescript-eslint presets between `JS_PRESETS` and it. `vueConfig` extends
+`JS_PRESETS`, `WEB_JS_PRESETS` and `VUE_PRESETS` onto `.vue` files and applies
+those rule-offs to `frontend/**`. `merge/vue/package.json` puts the plugins in
+the root `package.json`. devenv has no `frontend/` and cannot enable `vue`, so
+it holds the same plugins as its own devDependencies for
 `tests/test_eslint_vue.py`.
 
 Browser-only lint is split from `node_root` by plugin, not by rule: a plugin

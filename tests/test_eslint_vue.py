@@ -32,15 +32,34 @@ export default [...baseConfig, ...webConfig, ...vueConfig];
 _TYPESCRIPT_CONFIG = """\
 import { defineConfig } from "eslint/config";
 
-import baseConfig from "./cfg/eslint.config.base.js";
+import baseConfig, {
+  JS_PRESETS,
+  PRETTIER_LAST,
+} from "./cfg/eslint.config.base.js";
 import vueConfig, { VUE_FILES, VUE_PRESETS } from "./cfg/eslint.config.vue.js";
-import webConfig from "./cfg/eslint.config.web.js";
+import webConfig, { WEB_JS_PRESETS } from "./cfg/eslint.config.web.js";
+
+// Like typescript-eslint's presets, it sets a parser for every file.
+const typescript = {
+  languageOptions: {
+    parser: {
+      meta: { name: "typescript" },
+      parse() {
+        throw new Error("Vue's parser lost");
+      },
+    },
+  },
+};
 
 export default defineConfig([
   ...baseConfig,
   ...webConfig,
   ...vueConfig,
-  { extends: VUE_PRESETS, files: ["**/*.ts", ...VUE_FILES] },
+  {
+    extends: [...JS_PRESETS, ...WEB_JS_PRESETS, typescript, ...VUE_PRESETS],
+    files: ["**/*.ts", ...VUE_FILES],
+  },
+  ...PRETTIER_LAST,
 ]);
 """
 _IDIOMS = (
@@ -203,9 +222,12 @@ def test_typescript_is_left_to_the_project(child: Path) -> None:
     assert _lint(child) == {"item-list.vue": set()}
 
 
-def test_a_project_can_extend_the_presets(child: Path) -> None:
-    """VUE_PRESETS on .ts brings the rules, and the idioms win over them."""
+def test_a_project_can_layer_typescript(child: Path) -> None:
+    """Around a project's TypeScript presets, Vue's parser and idioms win."""
     (child / "eslint.config.js").write_text(_TYPESCRIPT_CONFIG)
+    (child / "frontend" / "src" / "item-list.vue").write_text(_CLEAN)
+
+    assert _lint(child) == {"item-list.vue": set()}
 
     for probe in ("frontend/src/api.ts", "frontend/src/item-list.vue"):
         severities = _severities(child, probe)

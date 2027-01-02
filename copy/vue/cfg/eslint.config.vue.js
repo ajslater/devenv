@@ -28,22 +28,20 @@ const VUE_IDIOMS = {
   },
 };
 
-// Presets for single-file components, for `extends`: the ones a browser's .js
-// files get, then Vue's. A project that adds typescript-eslint extends its own
-// .ts and .vue block with these, which is why the idioms are among them.
+// Presets for single-file components, for `extends` after JS_PRESETS and
+// WEB_JS_PRESETS. A project's typescript-eslint presets go between those and
+// these: they set a parser for every file, and Vue's has to win on .vue files.
 export const VUE_PRESETS = Object.freeze([
-  ...JS_PRESETS,
-  ...WEB_JS_PRESETS,
   eslintPluginVue.configs[FLAT_RECOMMENDED],
   eslintPluginVueScopedCSS.configs.all,
-  VUE_IDIOMS,
+  VUE_IDIOMS, // after JS_PRESETS, which turn these rules on
 ]);
 
 // Spread it after baseConfig and webConfig.
 const vueConfig = defineConfig([
   {
     ...CONFIGS.js,
-    extends: VUE_PRESETS,
+    extends: [...JS_PRESETS, ...WEB_JS_PRESETS, ...VUE_PRESETS],
     files: VUE_FILES,
     name: "devenv/vue",
   },

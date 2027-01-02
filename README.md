@@ -251,11 +251,13 @@ because the root config loads them.
 
 File name case, `unicorn/no-null`, import aliases and TypeScript are the
 project's to set in its own `eslint.config.js`. For TypeScript, wrap the array
-in ESLint's `defineConfig()` and, after `vueConfig`, extend `VUE_PRESETS` and
-typescript-eslint's presets onto `["**/*.ts", ...VUE_FILES]`, with
-`tseslint.parser` as `languageOptions.parserOptions.parser` and `SHARED_RULES`
-as the rules. `VUE_PRESETS` and `VUE_FILES` are named exports of
-`cfg/eslint.config.vue.js`.
+in ESLint's `defineConfig()` and add a block after `vueConfig` for
+`["**/*.ts", ...VUE_FILES]`. It extends, in this order, `JS_PRESETS`,
+`WEB_JS_PRESETS`, typescript-eslint's presets and `VUE_PRESETS`, so that Vue's
+parser wins on `.vue` files and hands scripts to the
+`languageOptions.parserOptions.parser` the block sets. End the array with
+`...PRETTIER_LAST` from the base config, which turns the layout rules off again.
+`VUE_FILES` and `VUE_PRESETS` are named exports of `cfg/eslint.config.vue.js`.
 
 ### The browser floor
 
