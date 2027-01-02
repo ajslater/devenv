@@ -33,13 +33,22 @@ def test_collectstatic_builds_a_frontend_only_when_there_is_one(
     script.write_text("#!/bin/sh\necho collectstatic\n")
     script.chmod(0o755)
     (tmp_path / "frontend").mkdir()
-    (tmp_path / "frontend" / "Makefile").write_text("build:\n\t@echo build-frontend\n")
+    (tmp_path / "frontend" / "package.json").write_text(
+        '{"scripts": {"build": "vite build"}}\n'
+    )
+    bun = tmp_path / "stubs" / "bun"
+    bun.parent.mkdir()
+    bun.write_text(
+        '#!/bin/sh\n[ "$*" = "run --cwd frontend build" ] && echo build-frontend\n'
+    )
+    bun.chmod(0o755)
 
     result = subprocess.run(  # noqa: S603
         [_MAKE, "-s", "--no-print-directory", "collectstatic"],
         cwd=tmp_path,
         check=True,
         capture_output=True,
+        env={"PATH": f"{bun.parent}:/usr/bin:/bin"},
         text=True,
     )
 

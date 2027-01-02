@@ -24,6 +24,7 @@ FEATURE_SETS = {
     "python-only": ("python",),
     "defaults": ("common", "node", "node_root", "python"),
     "web": ("common", "node", "node_root", "web"),
+    "frontend": ("common", "frontend", "node", "node_root", "web"),
     "no-python": ("common", "docker", "node", "node_root"),
     "no-node-root": ("common", "node"),
     "common-only": ("common",),
@@ -138,10 +139,7 @@ def test_first_run_keeps_the_projects_own_values(
         "--cov",
     ]
     lint = json.loads((child / "package.json").read_text())["scripts"]["lint"]
-    assert lint == (
-        "tsc --noEmit && eslint_d --cache --ignore-pattern frontend/ ."
-        " && prettier --check ."
-    )
+    assert lint == "tsc --noEmit && eslint_d --cache . && prettier --check ."
     assert (child / "zensical.toml").read_text().startswith("# The demo's docs.\n")
 
 
@@ -165,12 +163,14 @@ def test_project_zensical_toml_survives_two_runs(
 _DOCS_TEMPLATES = _ROOT / "merge" / "docs"
 
 
-@pytest.mark.parametrize("extra", [(), ("frontend",)], ids=["alone", "frontend"])
+@pytest.mark.parametrize(
+    "extra", [(), FEATURE_SETS["frontend"]], ids=["alone", "frontend"]
+)
 def test_docs_without_python_brings_nothing_of_pythons(
     child: Path, monkeypatch: pytest.MonkeyPatch, extra: tuple[str, ...]
 ) -> None:
     """A shell project gets the docs target and the one group uv needs for it."""
-    _run_update(child, (*FEATURE_SETS["bash-docs"], *extra), monkeypatch)
+    _run_update(child, tuple({*FEATURE_SETS["bash-docs"], *extra}), monkeypatch)
 
     template = _DOCS_TEMPLATES / "pyproject-docs.toml"
     assert (child / "pyproject.toml").read_bytes() == template.read_bytes()
@@ -333,6 +333,15 @@ def test_a_bash_only_child_gets_no_python_or_node_ignores(
     assert not (child / ".prettierignore").exists()
 
 
+def test_frontend_without_web_fails_before_touching_the_project(
+    child: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The root lints frontend/, which is browser code."""
+    with pytest.raises(SystemExit, match="'frontend' requires 'web'"):
+        _run_update(child, ("frontend", "node", "node_root"), monkeypatch)
+    assert not any(child.iterdir())
+
+
 def test_unmet_requirement_fails_before_touching_the_project(
     child: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -441,6 +450,35 @@ def test_a_web_project_keeps_the_browser_parts(
         {*_WEB_TEMPLATE["prettier"]["plugins"]},
         _WEB_TEMPLATE["prettier"]["overrides"],
     )
+    assert _snapshot(child) == first
+
+
+@pytest.mark.parametrize("stamp", ["0.10.0", None])
+def test_the_root_lint_takes_over_frontend(
+    child: Path, monkeypatch: pytest.MonkeyPatch, stamp: str | None
+) -> None:
+    """A 0.10.0 frontend project loses both of devenv's frontend/ exclusions."""
+    eslint = "eslint_d --cache --ignore-pattern frontend/"
+    scripts = {
+        "fix": f"{eslint} --fix . && prettier --write .",
+        "lint": f"{eslint} . && prettier --check .",
+    }
+    (child / "package.json").write_text(json.dumps({"scripts": scripts}))
+    (child / ".prettierignore").write_text("frontend\nfrontend/public\n")
+    if stamp:
+        (child / ".devenv-version").write_text(f"{stamp}\n")
+
+    _run_update(child, FEATURE_SETS["frontend"], monkeypatch)
+    first = _snapshot(child)
+    _run_update(child, FEATURE_SETS["frontend"], monkeypatch)
+
+    assert json.loads((child / "package.json").read_text())["scripts"] == {
+        "fix": "eslint_d --cache --fix . && prettier --write .",
+        "lint": "eslint_d --cache . && prettier --check .",
+    }
+    ignored = (child / ".prettierignore").read_text().splitlines()
+    assert "frontend" not in ignored
+    assert "frontend/public" in ignored
     assert _snapshot(child) == first
 
 

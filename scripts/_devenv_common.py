@@ -28,7 +28,7 @@ class Feature:
 FEATURES: Final = MappingProxyType(
     {
         "django": Feature(requires=("python",)),
-        "frontend": Feature(),
+        "frontend": Feature(requires=("web",)),
         "python": Feature(),
         "ci": Feature(requires=("python",)),
         "gha_std": Feature(requires=("ci",)),

@@ -81,7 +81,7 @@ it: `add_features.py` and `update-devenv` stop with a one-line message.
 | `node_root` | eslint and prettier over JS, JSON, Markdown, TOML and YAML; `package.json`                    | `node`      |
 | `web`       | browser lint for JS and HTML, `.browserslistrc`, nginx formatting                             | `node_root` |
 | `docs`      | Zensical build and serve                                                                      |             |
-| `frontend`  | install, lint, test and build in `frontend/`                                                  |             |
+| `frontend`  | install, update, test, build and dev server for the node project in `frontend/`               | `web`       |
 | `django`    | djlint, `bin/pm`, collectstatic before the python build                                       | `python`    |
 | `docker`    | hadolint and dockerfmt over every Dockerfile                                                  |             |
 | `ci`        | the GitHub Actions building blocks and release scripts below                                  | `python`    |
@@ -93,13 +93,24 @@ django's collectstatic runs before the python build. collectstatic first runs
 `build-frontend`, which does nothing unless the frontend feature or the
 project's own `cfg/<project>.mk` defines it.
 
-With `frontend`, the root `make lint` and `make fix` skip `frontend/`: ESLint
-gets `--ignore-pattern frontend/` and `.prettierignore` lists it. They run
-`make -C frontend lint` and `fix` instead, so `frontend/` has to run ESLint and
-Prettier itself, through `node_root` in `frontend/Makefile` or its own `lint::`
-and `fix::` in a project `.mk`. The feature's `pyproject.toml` template keeps
-the root's Python tools out of `frontend/` too, and puts it in the sdist without
-its `node_modules`.
+With `frontend`, `frontend/` is a node project with its own `package.json` and
+lockfile, and needs no Makefile. The root targets run its scripts:
+
+| Target                | Script in `frontend/package.json` |          |
+| --------------------- | --------------------------------- | -------- |
+| `make build-frontend` | `build`                           | required |
+| `make test-frontend`  | `test:ci`                         | required |
+| `make clean-frontend` | `clean`                           | optional |
+| `make dev-frontend`   | `dev`                             | optional |
+
+`make build`, `test`, `clean`, `install` and `update` include the frontend. The
+root `make lint` and `make fix` cover `frontend/` with the root's
+`eslint.config.js`, `.prettierignore` and packages, so `frontend/` must not have
+an ESLint config of its own: ESLint would use it instead of the root's.
+`make lint-frontend` and `make fix-frontend` run ESLint and Prettier on
+`frontend/` alone. The feature's `pyproject.toml` template keeps the root's
+Python tools out of `frontend/`, and puts it in the sdist without its
+`node_modules`.
 
 ## Use
 

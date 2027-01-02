@@ -105,6 +105,12 @@ def test_devenv_stops_ignoring_snapshots() -> None:
     assert "__snapshots__" not in merge_dotfiles.read_retired_lines(_ROOT, (0, 2, 11))
 
 
+def test_devenv_stops_ignoring_frontend() -> None:
+    """A child from before 0.11.0 drops the line once, then may re-add it."""
+    assert "frontend" in merge_dotfiles.read_retired_lines(_ROOT, (0, 10, 0))
+    assert "frontend" not in merge_dotfiles.read_retired_lines(_ROOT, (0, 11, 0))
+
+
 def test_no_template_ships_a_retired_line() -> None:
     """A template that still shipped a retired line would fight the retirement."""
     retired = merge_dotfiles.read_retired_lines(_ROOT)
@@ -868,27 +874,27 @@ def test_merge_package_json_cli_retires_a_script_step_the_project_moved(
         (
             None,
             {
-                "fix": f"{_FRONTEND_ESLINT} --fix . && prettier --write .",
-                "lint": f"{_FRONTEND_ESLINT} . && prettier --check .",
+                "fix": "eslint_d --cache --fix . && prettier --write .",
+                "lint": "eslint_d --cache . && prettier --check .",
             },
         ),
         (
             {
-                "fix": "eslint_d --cache --fix . && prettier --write . && nginx.sh",
-                "lint": "eslint_d --cache . && prettier --check .",
+                "fix": f"{_FRONTEND_ESLINT} --fix . && prettier --write . && nginx.sh",
+                "lint": f"tsc --noEmit && {_FRONTEND_ESLINT} . && prettier --check .",
             },
             {
-                "fix": f"{_FRONTEND_ESLINT} --fix . && prettier --write . && nginx.sh",
-                "lint": f"{_FRONTEND_ESLINT} . && prettier --check .",
+                "fix": "eslint_d --cache --fix . && prettier --write . && nginx.sh",
+                "lint": "tsc --noEmit && eslint_d --cache . && prettier --check .",
             },
         ),
     ],
     ids=["new", "existing"],
 )
-def test_frontend_root_lint_leaves_frontend_to_its_own_run(
+def test_root_eslint_stops_skipping_frontend(
     tmp_path: Path, project_scripts: dict[str, str] | None, expected: dict[str, str]
 ) -> None:
-    """With frontend, the root eslint skips frontend/ and still runs first."""
+    """The pattern that 0.2.11 to 0.10.0 passed goes, and eslint keeps its place."""
     project = tmp_path / "package.json"
     argv = [str(_PACKAGE_TEMPLATE), str(_FRONTEND_PACKAGE_TEMPLATE)]
     if project_scripts:
