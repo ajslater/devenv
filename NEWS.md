@@ -10,6 +10,11 @@
   spread `vueConfig` from `cfg/eslint.config.vue.js` after `webConfig` in
   `eslint.config.js`, in place of any Vue setup of your own.
 
+### ♻️ Changed
+
+- The CI workflows run `actions/checkout` v7 and `setup-uv` v10, which no longer
+  prunes the uv cache it saves.
+
 ## v0.11.0
 
 ### 💥 Breaking Changes
