@@ -289,13 +289,20 @@ export default [
 ```
 
 It lints `.vue` files with the presets a browser's `.js` files get,
-`eslint-plugin-vue`'s recommended rules and every `eslint-plugin-vue-scoped-css`
-rule. In all of `frontend/` it turns off three preset rules that clash with Vue
-code: `perfectionist/sort-objects`, `unicorn/name-replacements` and
+`eslint-plugin-vue`'s recommended rules, every `eslint-plugin-vue-scoped-css`
+rule and `eslint-plugin-vuetify`'s Vuetify 4 rules, without
+`vuetify/no-deprecated-colors`, which reports any class named like a color, such
+as `error`. In all of `frontend/` it turns off three preset rules that clash
+with Vue code: `perfectionist/sort-objects`, `unicorn/name-replacements` and
 `unicorn/no-this-outside-of-class`. In `.vue` files it also turns off
 `unicorn/no-top-level-assignment-in-function` and
 `unicorn/prefer-top-level-await`, which read `<script setup>` as the top of a
 module. `.ts` files in `frontend/` get Vue's rules too.
+
+Look over what `make fix` changes for the Vuetify rules. Replacing a class or
+prop that Vuetify dropped brings its effect back, which moves the layout. And
+`vuetify/no-deprecated-events` rewrites an `@input` on a text field that is
+meant for the native event; its handler would then get the value instead.
 
 A component is parsed by its `lang`: `<script lang="ts">` as TypeScript, a plain
 `<script>` as JavaScript. ESLint picks rules by file name, though, and cannot
@@ -320,7 +327,9 @@ export default [
 
 The update merges node packages into both of the project's `package.json` files:
 
-- The root one gets the ESLint plugins, because the root config loads them.
+- The root one gets the ESLint plugins, because the root config loads them. bun
+  installs a `vuetify` beside `eslint-plugin-vuetify`, which needs one to load.
+  `frontend/` still builds with its own.
 - `frontend/package.json` gets `vue` and `vuetify` as dependencies, and `vite`,
   `@vitejs/plugin-vue` and `vite-plugin-vuetify` as dev dependencies. A spec of
   the project's with a higher floor stays. The project adds the rest, such as
