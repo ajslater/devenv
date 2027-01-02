@@ -1,12 +1,5 @@
 # devenv News
 
-## v0.16.2
-
-### 🐛 Fixed
-
-- The API types targets, and `make lint` with them, no longer print the schema
-  command's warnings when it succeeds.
-
 ## v0.16.1
 
 ### 🐛 Fixed
