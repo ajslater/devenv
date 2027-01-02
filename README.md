@@ -30,8 +30,8 @@ cd new_project
 This creates a git repo if there is none, installs starter files from `init/`,
 copies the feature files, makes the `Makefile` include each feature, and runs a
 first `make update-devenv`. It gets `common`, the one default feature, plus the
-features listed, and a feature's requirements must be listed with it (`docs`
-needs `python`):
+features listed, and a feature's requirements must be listed with it (`ci` needs
+`python`):
 
 ```sh
 ../devenv/scripts/init-project.sh python node node_root
@@ -80,7 +80,7 @@ it: `add_features.py` and `update-devenv` stop with a one-line message.
 | `node`      | bun install and update, eslint_d                                                              |             |
 | `node_root` | eslint and prettier over JS, JSON, Markdown, TOML and YAML; `package.json`                    | `node`      |
 | `web`       | browser lint for JS and HTML, `.browserslistrc`, nginx formatting                             | `node_root` |
-| `docs`      | Zensical build and serve                                                                      | `python`    |
+| `docs`      | Zensical build and serve                                                                      |             |
 | `frontend`  | install, lint, test and build in `frontend/`                                                  |             |
 | `django`    | djlint, `bin/pm`, collectstatic before the python build                                       | `python`    |
 | `docker`    | hadolint and dockerfmt over every Dockerfile                                                  |             |
@@ -125,7 +125,8 @@ eslint_d, which would go on linting with the ESLint config it loaded before.
 
 To turn a feature off, remove its include from the `Makefile` and update: devenv
 deletes each file that feature ships if it is still identical to devenv's copy,
-and keeps any the project changed.
+and keeps any the project changed. A merged file that no other enabled feature
+merges, such as `.readthedocs.yaml`, goes by the same rule.
 
 It also runs `bun update`, which bumps every node dependency. To keep versions
 as they are:
@@ -338,6 +339,17 @@ each `🗑️ Deprecated` section's in a `> [!NOTE]` and a yanked release's body
 breaking change. devenv's `scripts/news_normalize.py` adds the callouts to an
 existing `NEWS.md` and moves Python requirement items to Breaking Changes.
 
+Set `site_name` in `zensical.toml`, since Zensical does not build without it.
+Only a new or converted project gets a starter that has it.
+
+uv runs Zensical from the `docs` dependency group in `pyproject.toml`. A project
+without the `python` feature gets a `pyproject.toml` that holds only that group:
+it has no `[project]` table, so it is not a package. Commit it and the `uv.lock`
+that the first `make docs` writes. uv warns that it found no `requires-python`
+and takes the running Python's version, so `uv.lock` changes when that moves to
+a new minor version. Adding `python` later merges its settings into the same
+file, and you fill in `[project]` yourself.
+
 ### Other scripts
 
 These are copied but run by hand:
@@ -383,9 +395,10 @@ The sources are:
   `bin/` scripts and `cfg/*.mk`. A project's copies are replaced on every
   update, so edit them here.
 - `merge/<feature>/` Configs merged into projects: ignore and rc dotfiles,
-  `package.json`, `pyproject-template.toml`, `zensical.toml`,
-  `.readthedocs.yaml` and `compose.yaml`. Any enabled feature may add to a file
-  another feature owns; django adds djlint to `pyproject.toml`.
+  `package.json`, `pyproject-template.toml`, `pyproject-docs.toml`,
+  `zensical.toml`, `.readthedocs.yaml` and `compose.yaml`. Any enabled feature
+  may add to a file another feature owns; django adds djlint to
+  `pyproject.toml`.
 - `init/<feature>/` Starter files copied once into new projects. A file named
   like `eslint.config.init.js` is installed as `eslint.config.js`.
 - `scripts/` The update, init and merge machinery.

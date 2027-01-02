@@ -28,6 +28,8 @@ FEATURE_SETS = {
     "no-node-root": ("common", "node"),
     "common-only": ("common",),
     "bash-docker": ("common", "docker"),
+    "bash-docs": ("common", "docs"),
+    "docs-python": ("common", "docs", "python"),
     "django-no-frontend": ("django", "python"),
     "all": tuple(FEATURES),
 }
@@ -158,6 +160,103 @@ def test_project_zensical_toml_survives_two_runs(
     assert project["site_name"] == "Demo"
     assert project["nav"] == ["index.md"]
     assert project["docs_dir"] == "docs"
+
+
+_DOCS_TEMPLATES = _ROOT / "merge" / "docs"
+
+
+@pytest.mark.parametrize("extra", [(), ("frontend",)], ids=["alone", "frontend"])
+def test_docs_without_python_brings_nothing_of_pythons(
+    child: Path, monkeypatch: pytest.MonkeyPatch, extra: tuple[str, ...]
+) -> None:
+    """A shell project gets the docs target and the one group uv needs for it."""
+    _run_update(child, (*FEATURE_SETS["bash-docs"], *extra), monkeypatch)
+
+    template = _DOCS_TEMPLATES / "pyproject-docs.toml"
+    assert (child / "pyproject.toml").read_bytes() == template.read_bytes()
+    assert (child / "zensical.toml").is_file()
+    assert (child / ".readthedocs.yaml").is_file()
+    assert "\ndocs:\n" in (child / "cfg" / "docs.mk").read_text()
+    python_files = [
+        path.relative_to(_ROOT / "copy" / "python")
+        for path in (_ROOT / "copy" / "python").rglob("*.*")
+    ]
+    assert python_files
+    assert not [path for path in python_files if (child / path).exists()]
+    ignored = (child / ".gitignore").read_text().splitlines()
+    assert {".venv*", "site/"} <= set(ignored)
+    assert "__pycache__/" not in ignored
+
+
+def test_docs_with_python_leaves_pyproject_to_pythons_merge(
+    child: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The docs-only file adds nothing where python's merge holds the group."""
+    (child / "pyproject.toml").write_text(_EXISTING_PROJECT["pyproject.toml"])
+    _run_update(child, FEATURE_SETS["docs-python"], monkeypatch)
+
+    text = (child / "pyproject.toml").read_text()
+    assert "The tools `make docs` runs" not in text
+    pyproject = tomllib.loads(text)
+    assert pyproject["dependency-groups"]["docs"] == ["zensical~=0.1"]
+    backend = pyproject["tool"]["uv"]["build-backend"]
+    assert "zensical.toml" in backend["source-include"]
+
+
+def test_both_docs_templates_hold_the_same_group() -> None:
+    """A Zensical bump in one template must reach the other."""
+    groups = [
+        tomllib.loads((_DOCS_TEMPLATES / name).read_text())["dependency-groups"]
+        for name in ("pyproject-docs.toml", "pyproject-template.toml")
+    ]
+    assert groups[0] == groups[1]
+
+
+def test_adding_python_to_a_docs_project_merges_into_its_pyproject(
+    child: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The docs-only file becomes an ordinary python project's, then settles."""
+    _run_update(child, FEATURE_SETS["bash-docs"], monkeypatch)
+    _run_update(child, FEATURE_SETS["docs-python"], monkeypatch)
+    first = _snapshot(child)
+    _run_update(child, FEATURE_SETS["docs-python"], monkeypatch)
+
+    pyproject = tomllib.loads((child / "pyproject.toml").read_text())
+    assert pyproject["dependency-groups"]["docs"] == ["zensical~=0.1"]
+    assert {"build", "ci", "lint", "test"} <= pyproject["dependency-groups"].keys()
+    assert pyproject["build-system"]["build-backend"] == "uv_build"
+    assert "ruff" in pyproject["tool"]
+    assert _snapshot(child) == first
+
+
+@pytest.mark.parametrize("edited", [False, True], ids=["unchanged", "edited"])
+def test_dropping_docs_deletes_what_it_brought(
+    child: Path, monkeypatch: pytest.MonkeyPatch, *, edited: bool
+) -> None:
+    """Merged files still holding devenv's bytes go; one the project changed stays."""
+    _run_update(child, FEATURE_SETS["bash-docs"], monkeypatch)
+    pyproject = child / "pyproject.toml"
+    if edited:
+        pyproject.write_text(f'{pyproject.read_text()}mine = ["mine~=1.0"]\n')
+
+    _run_update(child, FEATURE_SETS["common-only"], monkeypatch)
+
+    for gone in ("cfg/docs.mk", ".readthedocs.yaml", "zensical.toml"):
+        assert not (child / gone).exists(), gone
+    assert pyproject.is_file() == edited
+
+
+def test_dropping_docs_keeps_a_python_projects_pyproject(
+    child: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A file an enabled feature merges stays, even one holding only docs' bytes."""
+    (_DOCS_TEMPLATES / "pyproject-docs.toml").copy(child / "pyproject.toml")
+
+    _run_update(child, FEATURE_SETS["python-only"], monkeypatch)
+
+    pyproject = tomllib.loads((child / "pyproject.toml").read_text())
+    assert "docs" not in pyproject["dependency-groups"]
+    assert "ruff" in pyproject["tool"]
 
 
 @pytest.mark.parametrize(

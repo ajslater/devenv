@@ -142,6 +142,19 @@ def test_init_without_defaults_sets_up_only_the_listed_features(
         assert not (project / name).exists(), name
 
 
+def test_docs_needs_no_python(project: Path) -> None:
+    """A shell project adds docs and gets its makefile, none of python's files."""
+    add_features.add_features([], init=True, convert=False)
+
+    features = add_features.add_features(["docs"], init=False, convert=False)
+
+    assert features == ["docs", "common"]
+    assert included_features(project / "Makefile") == features
+    assert (project / "cfg" / "docs.mk").is_file()
+    for name in ("cfg/python.mk", "bin/lint-python.sh", "pyproject.toml"):
+        assert not (project / name).exists(), name
+
+
 def test_init_without_defaults_needs_common(project: Path) -> None:
     """Common holds update-devenv, so a project without it cannot update."""
     with pytest.raises(SystemExit, match="needs common"):

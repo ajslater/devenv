@@ -1,0 +1,3 @@
+# The tools `make docs` runs.
+[dependency-groups]
+docs = ["zensical~=0.1"]

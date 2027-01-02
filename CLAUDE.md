@@ -86,7 +86,7 @@ refuse an unknown feature or an unmet requirement.
 | `node`      | `cfg/node.mk`      | Node install/update targets                                                                              |             |
 | `node_root` | `cfg/node_root.mk` | Root-level Node package.json, eslint and prettier lint/fix                                               | `node`      |
 | `web`       | `cfg/web.mk`       | Browser lint for JS and HTML, the browser floor, nginx formatting                                        | `node_root` |
-| `docs`      | `cfg/docs.mk`      | Zensical build/serve targets                                                                             | `python`    |
+| `docs`      | `cfg/docs.mk`      | Zensical build/serve targets                                                                             |             |
 | `frontend`  | `cfg/frontend.mk`  | `frontend/` install/lint/test/build                                                                      |             |
 | `django`    | `cfg/django.mk`    | djlint, collectstatic before the build                                                                   | `python`    |
 | `docker`    | `cfg/docker.mk`    | Dockerfile lint/fix                                                                                      |             |
@@ -104,6 +104,12 @@ are the frontend projects; each `frontend/cfg/<project>-frontend.mk` runs them.
 `merge/frontend/pyproject-template.toml` excludes `frontend/` from the root's
 Python tools and ships it in the sdist; the python template has no `frontend`
 entry.
+
+`docs` works with or without `python`. With it, python's merge reads
+`merge/docs/pyproject-template.toml`; without it, docs merges
+`merge/docs/pyproject-docs.toml`, which holds only the `docs` dependency group,
+through a `ConfigMerge` marked `unless="python"`. Both hold the Zensical spec,
+and a test requires them to match.
 
 `copy/web/.browserslistrc` is the one place the browser floor is declared.
 `cfg/browser-floor.js` reads it, for `browserFloor(files)` in
@@ -150,10 +156,11 @@ through sibling modules) to be declared.
 - `update_devenv.py` — `make update-devenv`: deletes retired files, merges
   dotfiles, copies feature files, deletes the files of features the project does
   not enable that still hold devenv's bytes (`delete_disabled_files` in
-  `copy_files.py`), stops a running eslint_d with the `bin/kill-eslint_d.sh` it
-  just copied, runs the three config mergers in process through their CLI
-  `main(argv)`, formats the merged files, writes `.devenv-version` and prints
-  NEWS since the previous stamp
+  `copy_files.py`, `delete_disabled_configs` for the merged ones), stops a
+  running eslint_d with the `bin/kill-eslint_d.sh` it just copied, runs the
+  three config mergers in process through their CLI `main(argv)`, formats the
+  merged files, writes `.devenv-version` and prints NEWS since the previous
+  stamp
 - `add_features.py` — copies feature files and adds the Makefile includes;
   `--init` and `--convert` also install `init/` starters
 - `init-project.sh`, `convert-project.sh` — thin wrappers around
@@ -183,7 +190,7 @@ In every merger the project's file is passed last and its values win.
 
 Merges only add, so retiring something devenv used to ship needs an entry.
 `update-devenv` then removes it from each child repo. A feature the child turns
-off needs none: its unchanged `copy/` files go on their own.
+off needs none: its unchanged `copy/` files and merged files go on their own.
 
 - `remove_files.txt` — files to delete
 - `remove_node_packages.txt` — node packages to drop from every dependency

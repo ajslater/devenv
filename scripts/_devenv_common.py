@@ -33,7 +33,7 @@ FEATURES: Final = MappingProxyType(
         "ci": Feature(requires=("python",)),
         "gha_std": Feature(requires=("ci",)),
         "docker": Feature(),
-        "docs": Feature(requires=("python",)),
+        "docs": Feature(),
         "node": Feature(),
         "node_root": Feature(requires=("node",)),
         "web": Feature(requires=("node_root",)),
