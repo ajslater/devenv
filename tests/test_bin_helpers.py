@@ -136,21 +136,20 @@ def node(project: Project) -> Project:
         (("1.2.3",), ["pm", "pkg", "set", "version=1.2.3"]),
     ],
 )
-@pytest.mark.parametrize("subdir", ["frontend", ""])
-def test_version_node_uses_frontend_or_the_root(
-    node: Project, subdir: str, args: tuple[str, ...], argv: list[str]
+@pytest.mark.parametrize("subdirs", [("",), ("", "frontend"), ("frontend",)])
+def test_version_node_covers_the_root_and_the_frontend(
+    node: Project, subdirs: tuple[str, ...], args: tuple[str, ...], argv: list[str]
 ) -> None:
-    """frontend/package.json when there is a frontend, else ./package.json."""
-    make_tree(node.root, "package.json")
-    if subdir:
-        make_tree(node.root, f"{subdir}/package.json")
+    """Every package.json gets the one version, the root's first."""
+    for subdir in subdirs:
+        make_tree(node.root, f"{subdir}/package.json".lstrip("/"))
 
     result = node.script("version-node.sh", *args)
 
     assert result.returncode == 0, result.stderr
-    (call,) = node.calls()
-    assert call["argv"] == argv
-    assert call["cwd"] == str(node.root / subdir)
+    assert [(call["argv"], call["cwd"]) for call in node.calls()] == [
+        (argv, str(node.root / subdir)) for subdir in subdirs
+    ]
 
 
 def test_version_node_without_package_json_is_an_error(node: Project) -> None:

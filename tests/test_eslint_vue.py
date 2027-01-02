@@ -68,6 +68,35 @@ _IDIOMS = (
     "unicorn/no-this-outside-of-class",
 )
 
+_SCRIPT_SETUP_RULES = (
+    "unicorn/no-top-level-assignment-in-function",
+    "unicorn/prefer-top-level-await",
+)
+# As a module, a function sets top-level state and an async call is not awaited.
+_SETUP_SCRIPT = """\
+let timer;
+
+function schedule(callback) {
+  timer = setTimeout(callback, 1000);
+}
+
+async function load() {
+  const response = await fetch("/rows");
+  return response.json();
+}
+
+schedule(() => clearTimeout(timer));
+load();
+"""
+_SETUP_COMPONENT = f"""\
+<script setup>
+{_SETUP_SCRIPT}</script>
+
+<template>
+  <button type="button" @click="load">Reload</button>
+</template>
+"""
+
 _CLEAN = """\
 <script>
 export default {
@@ -191,6 +220,29 @@ def test_idioms_apply_to_the_frontend_only(child: Path) -> None:
         assert {severities[rule] for rule in _IDIOMS} == {_OFF}, probe
     severities = _severities(child, "scripts/build.js")
     assert _OFF not in {severities[rule] for rule in _IDIOMS}
+
+
+def test_script_setup_is_not_read_as_a_module(child: Path) -> None:
+    """The same code reports both rules as a module and neither in a component."""
+    source = child / "frontend" / "src"
+    (source / "row-loader.js").write_text(_SETUP_SCRIPT)
+    (source / "row-loader.vue").write_text(_SETUP_COMPONENT)
+
+    found = _lint(child)
+
+    assert set(_SCRIPT_SETUP_RULES) <= found["row-loader.js"]
+    assert not set(_SCRIPT_SETUP_RULES) & found["row-loader.vue"]
+
+
+def test_script_setup_rules_stay_on_outside_components(child: Path) -> None:
+    """A project's TypeScript block extends the presets onto .ts files too."""
+    (child / "eslint.config.js").write_text(_TYPESCRIPT_CONFIG)
+
+    severities = _severities(child, "frontend/src/item-list.vue")
+    assert {severities[rule] for rule in _SCRIPT_SETUP_RULES} == {_OFF}
+    for probe in ("frontend/src/api.ts", "frontend/src/store.js"):
+        severities = _severities(child, probe)
+        assert _OFF not in {severities[rule] for rule in _SCRIPT_SETUP_RULES}, probe
 
 
 def test_components_lint_as_the_newest_javascript(child: Path) -> None:
