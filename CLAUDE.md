@@ -133,22 +133,22 @@ ships `typescript-eslint` alone. Its peer range is what keeps the root's
 TypeScript below 6.1 while `frontend/` runs 7, so never ship a `typescript`
 dependency or override: in a bun workspace a root override reaches `frontend/`.
 
-`VUE_PRESETS` in `cfg/eslint.config.vue.js` holds only the two Vue plugins and
-the rules that clash with Vue code, turned off. They go after `TS_PRESETS`,
-whose parser would otherwise win on `.vue` files. `vueConfig` includes
-`frontendConfig` and hands a component's script to a parser by its `lang`. Rules
-go by file name, so a JavaScript component and a TypeScript one get the same:
-`TS_SYNTAX_ONLY`, the recommended rules that report nothing in JavaScript. The
-rest, listed in `READS_JAVASCRIPT`, come with `typescriptComponents(files)`.
-When a typescript-eslint bump adds a rule to `recommended` that also reports
-JavaScript, add it there. `vueConfig` extends `JS_PRESETS`, `WEB_JS_PRESETS` and
-`VUE_PRESETS` onto `.vue` files and applies those rule-offs to `frontend/**`.
-`merge/vue/package.json` puts the plugins in the root `package.json`, and
-`merge/vue/frontend/package.json` puts the packages every Vue frontend shares in
-`frontend/package.json`, through a `ConfigMerge` of its own. devenv has no
-`frontend/` and cannot enable `frontend` or `vue`, so it holds the same packages
-as its own devDependencies for `tests/test_eslint_frontend.py` and
-`tests/test_eslint_vue.py`.
+`VUE_PRESETS` in `cfg/eslint.config.vue.js` holds only the two Vue plugins,
+`eslint-plugin-vuetify` and the rules that clash with Vue code, turned off. They
+go after `TS_PRESETS`, whose parser would otherwise win on `.vue` files.
+`vueConfig` includes `frontendConfig` and hands a component's script to a parser
+by its `lang`. Rules go by file name, so a JavaScript component and a TypeScript
+one get the same: `TS_SYNTAX_ONLY`, the recommended rules that report nothing in
+JavaScript. The rest, listed in `READS_JAVASCRIPT`, come with
+`typescriptComponents(files)`. When a typescript-eslint bump adds a rule to
+`recommended` that also reports JavaScript, add it there. `vueConfig` extends
+`JS_PRESETS`, `WEB_JS_PRESETS` and `VUE_PRESETS` onto `.vue` files and applies
+those rule-offs to `frontend/**`. `merge/vue/package.json` puts the plugins in
+the root `package.json`, and `merge/vue/frontend/package.json` puts the packages
+every Vue frontend shares in `frontend/package.json`, through a `ConfigMerge` of
+its own. devenv has no `frontend/` and cannot enable `frontend` or `vue`, so it
+holds the same packages as its own devDependencies for
+`tests/test_eslint_frontend.py` and `tests/test_eslint_vue.py`.
 
 Browser-only lint is split from `node_root` by plugin, not by rule: a plugin
 that only browser or web-server code needs goes in `web`, and one with some DOM

@@ -1,5 +1,6 @@
 import eslintPluginVue from "eslint-plugin-vue";
 import eslintPluginVueScopedCSS from "eslint-plugin-vue-scoped-css";
+import eslintPluginVuetify from "eslint-plugin-vuetify";
 import { defineConfig } from "eslint/config";
 
 import {
@@ -47,12 +48,25 @@ const VUE_SCRIPT_SETUP = {
   },
 };
 
+const VUETIFY_CLASSES = {
+  name: "devenv/vuetify-classes",
+  rules: {
+    // It takes any class named `error`, `success` or `red` for one of Vuetify
+    // 2's, and its fix renames a component's own class away from its styles.
+    "vuetify/no-deprecated-colors": "off",
+  },
+};
+
 // Presets for single-file components, for `extends` after JS_PRESETS and
 // WEB_JS_PRESETS. TypeScript presets go between those and these: they set a
 // parser for every file, and Vue's has to win on .vue files.
 export const VUE_PRESETS = Object.freeze([
   eslintPluginVue.configs[FLAT_RECOMMENDED],
   eslintPluginVueScopedCSS.configs.all,
+  // Loading the plugin needs a vuetify in the root's node_modules. bun installs
+  // it there as the plugin's peer, apart from the one frontend/ builds with.
+  eslintPluginVuetify.configs["flat/recommended-v4"],
+  VUETIFY_CLASSES,
   VUE_IDIOMS, // after JS_PRESETS, which turn these rules on
   VUE_SCRIPT_SETUP, // its `files` keep it to .vue, since .ts files get these too
 ]);

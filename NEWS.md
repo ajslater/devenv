@@ -1,5 +1,18 @@
 # devenv News
 
+## v0.15.0
+
+### ✨ Added
+
+- The `vue` preset lints `.vue` files with `eslint-plugin-vuetify`'s Vuetify 4
+  rules, which report components, props, slots and classes that Vuetify removed.
+  Look over what `make fix` changes: some fixes alter how a page looks.
+
+### 🐛 Fixed
+
+- The `node_root` feature declares `globals`, which `cfg/eslint.config.base.js`
+  imports.
+
 ## v0.14.0
 
 ### ✨ Added

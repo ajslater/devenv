@@ -115,12 +115,14 @@ _VIOLATIONS = {
     ),
     "vue": (' :key="item"', ""),
     "scoped-css": (".list {", ".gone {"),
+    "vuetify": ("</ul>", "</ul>\n  <v-snackbar multi-line />"),
 }
 _RULES = {
     "js": "unicorn/prefer-spread",
     "web": "no-unsanitized/property",
     "vue": "vue/require-v-for-key",
     "scoped-css": "vue-scoped-css/no-unused-selector",
+    "vuetify": "vuetify/no-deprecated-snackbar",
 }
 
 # Plain JavaScript that a rule of typescript-eslint's recommended preset
@@ -185,12 +187,22 @@ def test_a_clean_component_passes(child: Path) -> None:
 
 @pytest.mark.parametrize("layer", _VIOLATIONS)
 def test_each_layer_lints_components(child: Path, layer: str) -> None:
-    """A component gets the JavaScript, browser, Vue and scoped CSS rules."""
+    """A component gets the JavaScript, browser, Vue, CSS and Vuetify rules."""
     old, new = _VIOLATIONS[layer]
     assert _CLEAN.count(old) == 1
     (child / "frontend" / "src" / "item-list.vue").write_text(_CLEAN.replace(old, new))
 
     assert _RULES[layer] in lint(child)["item-list.vue"]
+
+
+def test_a_class_of_its_own_may_be_named_like_a_color(child: Path) -> None:
+    """Vuetify 2 had an `error` class; a component's own is not that one."""
+    component = _CLEAN.replace('class="list"', 'class="error"').replace(
+        ".list {", ".error {"
+    )
+    (child / "frontend" / "src" / "item-list.vue").write_text(component)
+
+    assert lint(child) == {"item-list.vue": set()}
 
 
 def test_idioms_apply_to_the_frontend_only(child: Path) -> None:
